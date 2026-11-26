@@ -124,6 +124,53 @@ describe('VotingService', () => {
       );
     });
 
+    it('extends an open voting window and publishes the new end date', async () => {
+      const votingEndDate = new Date(Date.now() + 10 * 60 * 1000);
+      const event = {
+        votingOpen: true,
+        votingStartDate: new Date(Date.now() - 50 * 60 * 1000),
+        votingEndDate,
+        save: vi.fn(),
+      };
+      eventFindByPk.mockResolvedValue(event);
+
+      const events: unknown[] = [];
+      service.stream().subscribe((value) => events.push(value));
+      await service.extendVoting(1, 15);
+
+      expect(event.votingEndDate.getTime()).toBe(
+        votingEndDate.getTime() + 15 * 60 * 1000,
+      );
+      expect(event.save).toHaveBeenCalled();
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'timer',
+          startDate: event.votingStartDate,
+          endDate: event.votingEndDate,
+        }),
+      ]);
+    });
+
+    it('refuses to extend a closed voting window', async () => {
+      const event = { votingOpen: false, save: vi.fn() };
+      eventFindByPk.mockResolvedValue(event);
+
+      await expect(service.extendVoting(1, 10)).rejects.toThrow(
+        'Voting is not open',
+      );
+      expect(event.save).not.toHaveBeenCalled();
+    });
+
+    it.each([0, -5, 2.5, Number.NaN, 241])(
+      'rejects %s minutes before touching the event',
+      async (minutes) => {
+        await expect(service.extendVoting(1, minutes)).rejects.toThrow(
+          'Minutes to add must be a whole number',
+        );
+        expect(eventFindByPk).not.toHaveBeenCalled();
+      },
+    );
+
     it('allows stopping an already closed voting window', async () => {
       const event = {
         votingOpen: false,

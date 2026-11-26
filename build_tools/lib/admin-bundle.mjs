@@ -7,13 +7,19 @@ const BUNDLE_SCRIPT_NAME = '.bundle-adminjs.mjs';
 const BUNDLE_SCRIPT = `import AdminJS from 'adminjs'
 import importExportFeature from '@adminjs/import-export'
 import passwordsFeature from '@adminjs/passwords'
+import { createLoggerResource } from '@adminjs/logger'
 import { componentLoader } from './components/loader.js'
 
+// Mirror every feature in src/index.ts that registers components on the
+// loader; anything missing here renders "Component X has not been bundled"
+// on Level27, where this prebuilt bundle is served.
 passwordsFeature({
   componentLoader,
   hash: async (value) => value,
 })
 importExportFeature({ componentLoader })
+// Registers RecordDifference and RecordLink for the Log resource.
+createLoggerResource({ componentLoader, resource: null, featureOptions: {} })
 componentLoader.add(
   'RoleRestrictedEditAction',
   './features/restrict-properties-to-role/RoleRestrictedEditAction.tsx',

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   Account,
   Event,
@@ -20,6 +20,9 @@ import { Subject } from 'rxjs';
 import { Observable } from 'rxjs';
 import { EventType, VotingEvent } from '../dto/votingevent.dto';
 import { AwardAssignmentDto } from '../dto/award-assigment.dto';
+
+/** Upper bound for one "add minutes" step; guards against typos like 600. */
+export const MAX_EXTEND_MINUTES = 240;
 
 @Injectable()
 export class VotingService {
@@ -194,6 +197,46 @@ export class VotingService {
     activeEvent.votingStartDate = now;
     activeEvent.votingEndDate = new Date(
       now.getTime() + durationMinutes * 60 * 1000,
+    );
+    await activeEvent.save();
+    this.publish({
+      type: EventType.VOTE_TIMER,
+      message: '',
+      startDate: activeEvent.votingStartDate,
+      endDate: activeEvent.votingEndDate,
+    });
+  }
+
+  /**
+   * Pushes the end of an open voting window back without closing it, so jurors
+   * keep their session and in-progress scores. Connected clients get the new
+   * end date through the same timer event as start/stop.
+   */
+  async extendVoting(eventId: number, minutes: number) {
+    if (
+      !Number.isInteger(minutes) ||
+      minutes <= 0 ||
+      minutes > MAX_EXTEND_MINUTES
+    ) {
+      throw new BadRequestException(
+        `Minutes to add must be a whole number between 1 and ${MAX_EXTEND_MINUTES}`,
+      );
+    }
+
+    const activeEvent = await this.eventModel.findByPk(eventId);
+
+    if (!activeEvent) {
+      throw new Error('No Event Found');
+    }
+
+    if (!activeEvent.votingOpen) {
+      throw new BadRequestException(
+        'Voting is not open; start voting instead of extending it',
+      );
+    }
+
+    activeEvent.votingEndDate = new Date(
+      activeEvent.votingEndDate.getTime() + minutes * 60 * 1000,
     );
     await activeEvent.save();
     this.publish({

@@ -37,6 +37,7 @@ export const Voting: React.FC = () => {
   const [error, setError] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [durationMinutes, setDurationMinutes] = useState('60');
+  const [extendMinutes, setExtendMinutes] = useState('10');
   const [message, setMessage] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -65,10 +66,17 @@ export const Voting: React.FC = () => {
   };
 
   const runAction = async (
-    action: 'start' | 'stop' | 'message' | 'generate-awards' | 'assign-award',
+    action:
+      | 'start'
+      | 'extend'
+      | 'stop'
+      | 'message'
+      | 'generate-awards'
+      | 'assign-award',
     awardId?: number,
     categoryId?: number | null,
     deletePreviousResults = false,
+    minutesToAdd = Number(extendMinutes),
   ) => {
     setActionBusy(true);
     setActionError(null);
@@ -79,6 +87,7 @@ export const Voting: React.FC = () => {
         data: {
           action,
           durationMinutes: Number(durationMinutes),
+          extendMinutes: minutesToAdd,
           message,
           awardId,
           categoryId,
@@ -370,6 +379,51 @@ export const Voting: React.FC = () => {
               Stop voting
             </Button>
           </Box>
+          {data.votingStatus.votingOpen && (
+            <Box flex alignItems="center" style={{ gap: '10px' }}>
+              <Text color="grey60" style={{ whiteSpace: 'nowrap' }}>
+                Add time
+              </Text>
+              {[5, 15].map((minutes) => (
+                <Button
+                  key={minutes}
+                  variant="outlined"
+                  size="sm"
+                  disabled={actionBusy}
+                  onClick={() =>
+                    void runAction(
+                      'extend',
+                      undefined,
+                      undefined,
+                      false,
+                      minutes,
+                    )
+                  }
+                >
+                  +{minutes} min
+                </Button>
+              ))}
+              <Input
+                aria-label="Minutes to add"
+                value={extendMinutes}
+                type="number"
+                min={1}
+                max={240}
+                onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+                  setExtendMinutes(event.target.value)
+                }
+                style={{ width: '80px' }}
+              />
+              <Button
+                variant="contained"
+                size="sm"
+                disabled={actionBusy || !(Number(extendMinutes) > 0)}
+                onClick={() => void runAction('extend')}
+              >
+                Add minutes
+              </Button>
+            </Box>
+          )}
         </Box>
         {actionError && (
           <Text color="error" mt="sm">

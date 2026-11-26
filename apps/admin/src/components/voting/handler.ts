@@ -111,6 +111,10 @@ export const Handler = async (
           payload.deletePreviousResults === true ||
           payload.deletePreviousResults === 'true',
       });
+    } else if (action === 'extend') {
+      await api.post('/admin/voting/extend', {
+        minutes: Number(payload.extendMinutes),
+      });
     } else if (action === 'stop') {
       await api.post('/admin/voting/stop');
     } else if (action === 'message') {

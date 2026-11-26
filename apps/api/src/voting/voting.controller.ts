@@ -103,6 +103,21 @@ export class VotingController {
     return { success: true };
   }
 
+  @Post('admin/voting/extend')
+  @ApiCookieAuth('admin-cookie')
+  @ApiSecurity('csrf')
+  @UseGuards(MandatoryAdminCookieGuard)
+  async extendVoting(
+    @Req() req: AdminRequest,
+    @Body() body: { minutes?: number },
+  ) {
+    await this.votingService.extendVoting(
+      requireAdminEventId(req),
+      Number(body.minutes),
+    );
+    return { success: true };
+  }
+
   @Post('admin/voting/stop')
   @ApiCookieAuth('admin-cookie')
   @ApiSecurity('csrf')
