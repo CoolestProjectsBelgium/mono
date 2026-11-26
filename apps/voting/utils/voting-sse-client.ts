@@ -88,8 +88,11 @@ export async function connectVotingSse(apiBase: string, authorization: string): 
       headers: {
         Accept: 'text/event-stream',
         Authorization: authorization,
-        'Cache-Control': 'no-cache',
       },
+      // A Cache-Control request header is not in the API's CORS
+      // allowedHeaders, so the cross-origin preflight failed; the fetch
+      // cache mode bypasses the browser cache without adding a header.
+      cache: 'no-store',
       credentials: 'include',
       signal: controller.signal,
     })
