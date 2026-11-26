@@ -10,7 +10,7 @@ npm workspaces monorepo (`package.json`):
 |------|---------|------|
 | `apps/api` | `@coolestprojects/api` | NestJS HTTP API (shared backend) |
 | `apps/admin` | `@coolestprojects/admin` | AdminJS admin panel |
-| `apps/voting` | `@coolestprojects/voting` | Nuxt 3 voting UI |
+| `apps/voting` | `@coolestprojects/voting` | Nuxt 4 voting UI |
 | `apps/registration` | `@coolestprojects/registration` | Registration static site |
 | `apps/eventguide` | `@coolestprojects/eventguide` | Event guide Nuxt SPA |
 | `apps/cdj-web-int` | `@coolestprojects/cdj-web-int` | Archived CPBE project galleries (Level27 `cdj-web-int`) |
@@ -43,7 +43,7 @@ npm workspaces monorepo (`package.json`):
 | `email-templates.mdc` | `apps/api/src/mailer/**`, `docs/email-templates/**` (canonical email copy) |
 | `database-sequelize.mdc` | `packages/database/**` |
 | `admin-adminjs.mdc` | `apps/admin/**` (AdminJS + Express — not Nest, not Nuxt) |
-| `voting-nuxt.mdc` | `apps/voting/**` (Nuxt 3) |
+| `voting-nuxt.mdc` | `apps/voting/**` (Nuxt 4) |
 
 ## Verify docs
 

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Nuxt 3 SPA for Coolest Projects Belgium jury voting. Jurors log in, pick project languages to review, score one random unrated project at a time (with skip), and see a finished screen when no projects remain for the current language filter.
+Nuxt 4 SPA for Coolest Projects Belgium jury voting. Jurors log in, pick project languages to review, score one random unrated project at a time (with skip), and see a finished screen when no projects remain for the current language filter.
 
-Converted from the legacy [coolestproject-voting](https://github.com/CoolestProjectsBelgium/coolestproject-voting) Nuxt 2 app; same flow, Nuxt 3 + Tailwind (registration-style shell), backed by the monorepo API.
+Converted from the legacy [coolestproject-voting](https://github.com/CoolestProjectsBelgium/coolestproject-voting) Nuxt 2 app; same flow, Nuxt 4 + Tailwind (registration-style shell), backed by the monorepo API.
 
 ## Stack
 
-- Nuxt 3, Vue 3, TypeScript (SPA: `ssr: false`)
+- Nuxt 4, Vue 3, TypeScript (SPA: `ssr: false`)
 - Tailwind CSS — same design tokens as registration (`primary` `#00AEA9`, `AppHeader` / `AppFooter` shell)
 - Pinia with persisted state (`language`, `project`, `auth`, `votingSession` stores)
 - Vitest (`@nuxt/test-utils`)

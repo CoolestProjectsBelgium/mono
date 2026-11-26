@@ -1,7 +1,7 @@
 {
   "name": "@coolestprojects/voting",
   "version": "1.0.0",
-  "description": "Nuxt 3 Voting Application for Coolest Projects Belgium",
+  "description": "Nuxt 4 Voting Application for Coolest Projects Belgium",
   "private": true,
   "type": "module",
   "scripts": {

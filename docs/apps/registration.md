@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Nuxt 3 SPA for participant registration, magic-link login, project management, participant invites, and attachment uploads for Coolest Projects events.
+Nuxt 4 SPA for participant registration, magic-link login, project management, participant invites, and attachment uploads for Coolest Projects events.
 
 ## Stack
 
-- Nuxt 3 (SPA, `ssr: false`), Vue 3, TypeScript, Pinia, Tailwind CSS, `@nuxtjs/i18n`
+- Nuxt 4 (SPA, `ssr: false`), Vue 3, TypeScript, Pinia, Tailwind CSS, `@nuxtjs/i18n`
 - Vitest for unit/component tests
 - `npm run dev` → Nuxt dev server; API at `API_BASE_URL` (default `https://api.coolestprojects.localhost:8443`)
 

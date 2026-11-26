@@ -1,7 +1,7 @@
 {
   "name": "@coolestprojects/eventguide",
   "version": "1.0.0",
-  "description": "Nuxt 3 Event Guide for Coolest Projects Belgium",
+  "description": "Nuxt 4 Event Guide for Coolest Projects Belgium",
   "private": true,
   "type": "module",
   "scripts": {

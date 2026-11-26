@@ -1,6 +1,6 @@
 # @coolestprojects/registration
 
-Nuxt 3 registration SPA. See [docs/apps/registration.md](../../docs/apps/registration.md).
+Nuxt 4 registration SPA. See [docs/apps/registration.md](../../docs/apps/registration.md).
 
 ## Quick start
 

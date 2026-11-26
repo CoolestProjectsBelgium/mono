@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Nuxt 3 SPA for Coolest Projects Belgium attendees on event day: browse all projects in a sorted list or on an interactive floor-plan map. Ports the legacy `projectview_list` + `projectview_map` from [coolestproject-backend/website](https://github.com/CoolestProjectsBelgium/coolestproject-backend/tree/2024/website).
+Nuxt 4 SPA for Coolest Projects Belgium attendees on event day: browse all projects in a sorted list or on an interactive floor-plan map. Ports the legacy `projectview_list` + `projectview_map` from [coolestproject-backend/website](https://github.com/CoolestProjectsBelgium/coolestproject-backend/tree/2024/website).
 
 ## Stack
 
-- Nuxt 3, Vue 3, TypeScript (SPA: `ssr: false`)
+- Nuxt 4, Vue 3, TypeScript (SPA: `ssr: false`)
 - Tailwind CSS — same design tokens as registration/voting (`primary` `#00AEA9`, shared shell components)
 - Pinia for caching project data between list ↔ map navigation
 - Leaflet (`L.CRS.Simple`) for the venue floor plan

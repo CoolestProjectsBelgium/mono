@@ -1,10 +1,10 @@
 ---
-description: Nuxt 3 voting app conventions
+description: Nuxt 4 voting app conventions
 globs: apps/voting/**
 alwaysApply: false
 ---
 
-# Voting (Nuxt 3)
+# Voting (Nuxt 4)
 
 Read [docs/apps/voting.md](../../docs/apps/voting.md) first.
 
@@ -20,7 +20,7 @@ Read [docs/apps/voting.md](../../docs/apps/voting.md) first.
 
 ## Stack
 
-- Nuxt 3, Vue 3, TypeScript (ESM)
+- Nuxt 4, Vue 3, TypeScript (ESM)
 - Tailwind CSS (`@nuxtjs/tailwindcss`) — same tokens as registration (`primary` `#00AEA9`)
 - Pinia with `@pinia/nuxt` and persisted state (`@pinia-plugin-persistedstate/nuxt`)
 - Vitest for tests (`npm run test --workspace=apps/voting`)

@@ -9,7 +9,7 @@ flowchart TB
   subgraph frontends [Frontends]
     admin[admin AdminJS :3000]
     voting[voting Nuxt :3005]
-    registration[registration static :3004]
+    registration[registration Nuxt :3004]
     eventguide[eventguide Nuxt :3002]
   end
 
@@ -38,9 +38,9 @@ flowchart TB
 | `packages/database` | Shared models | MySQL (via consumers) |
 | `apps/api` | NestJS backend | `database`, MySQL, mail, file storage |
 | `apps/admin` | AdminJS on Express | `database`, MySQL |
-| `apps/voting` | Nuxt SPA | `api` |
-| `apps/registration` | Static (`http-server`) | `api` (expected) |
-| `apps/eventguide` | Nuxt 3 SPA | `api` (`EventguideController`) |
+| `apps/voting` | Nuxt 4 SPA | `api` |
+| `apps/registration` | Nuxt 4 SPA | `api` |
+| `apps/eventguide` | Nuxt 4 SPA | `api` (`EventguideController`) |
 | `apps/presentation` | Shell-script fleet (bash), deployed on Raspberry Pi devices, not run in this repo's Dev Container | `api` (`PresentationController`) |
 
 ## Key flows

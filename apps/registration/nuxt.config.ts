@@ -3,7 +3,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: false,
   experimental: {
-    // Required for ssr:false dev server on Nuxt 3.21.7+ (rollupOptions.input regression).
+    // Added for the ssr:false dev server on Nuxt 3.21.7+ (rollupOptions.input regression); kept on Nuxt 4.
     viteEnvironmentApi: true,
   },
   devtools: { enabled: false },
