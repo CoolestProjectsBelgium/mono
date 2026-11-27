@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emulated Pi screen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 14px system-ui, sans-serif; }
+  #slide { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  #status { position: fixed; left: 8px; bottom: 8px; padding: 4px 8px; background: rgba(0,0,0,.6); border-radius: 4px; }
+  #status:empty { display: none; }
+</style>
+</head>
+<body>
+<img id="slide" alt="">
+<div id="status">Waiting for the first sync...</div>
+<script>
+  // Plays deck/slide-list.txt the way feh-slideshow.sh does: one line per
+  // SLIDE_TICK_SECONDS (1 s), each slide's path repeated for its own time.
+  // The list and manifest are re-read at the start of every loop, so a new
+  // deck shows up after the current pass, like the device's hand-off hook.
+  const TICK_MS = 1000;
+  const img = document.getElementById('slide');
+  const status = document.getElementById('status');
+  let list = [];
+  let version = '';
+  let index = 0;
+
+  async function reload() {
+    try {
+      const [listText, manifest] = await Promise.all([
+        fetch('deck/slide-list.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')),
+        fetch('deck/manifest.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      ]);
+      list = listText.split('\n').filter(Boolean).map((path) => path.split('/').pop());
+      version = manifest?.deckHash ?? '';
+      status.textContent = list.length ? '' : 'Waiting for the first sync...';
+    } catch {
+      status.textContent = 'Screen server not reachable';
+    }
+  }
+
+  async function tick() {
+    if (index >= list.length) {
+      index = 0;
+      await reload();
+    }
+    if (list.length) {
+      const src = `deck/${encodeURIComponent(list[index])}?v=${encodeURIComponent(version)}`;
+      if (img.getAttribute('src') !== src) img.src = src;
+      index += 1;
+    }
+    setTimeout(tick, TICK_MS);
+  }
+
+  tick();
+</script>
+</body>
+</html>

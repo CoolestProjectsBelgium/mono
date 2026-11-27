@@ -53,6 +53,30 @@ The venue fleet is mixed-generation Pis — newer ones (4/5) default to Wayland 
 - Gotcha worth knowing before wiring either into `presentation-sync.service` as templated: that unit runs as a headless, dedicated `presentation` system user with no `DISPLAY`/`Xauthority` (feh) or `WAYLAND_DISPLAY`/`XDG_RUNTIME_DIR` (imv), so `ON_DECK_CHANGED_CMD` can't reach either session as-is — see the commented-out section in `presentation-sync.env.example` for the two ways around it (written with feh's env vars; the same shape applies to imv's).
 - Not handled by either script: disabling screen blanking (feh: `xset`, X11-only; imv: no portable client-side equivalent — configure the compositor, e.g. labwc's `rc.xml`, directly) or hiding the idle pointer (feh: `--hide-pointer`; most Wayland compositors, including labwc, already do this on their own).
 
+### Emulated Pi in the Dev Container
+
+The `pi` service in [`.devcontainer/docker-compose.yml`](../../.devcontainer/docker-compose.yml) runs this script the way a Pi 2 does, to try deck or script changes without hardware:
+
+- **Hardware:** a `linux/arm/v7` (32-bit ARMv7) Debian Bookworm image (the base of Raspberry Pi OS Bookworm) with 1 GB RAM and 4 CPUs. It has the same packages as a real install (`curl jq chromium fonts-liberation`), and the service runs as an unprivileged `presentation` user.
+- **Script:** `apps/presentation` is mounted read-only at `/opt/coolestprojects/presentation`, so a `sync-deck.sh` edit applies after `docker restart <project>-pi`.
+- **API:** HTTPS through the TLS proxy at `https://api.coolestprojects.localhost:8443/presentation` with the dev CA, logged in as the seeded `presentation` / `presentation` account. Start the API in the Dev Container first.
+- **Screen:** http://localhost:3008 plays `slide-list.txt` one line per second, like `feh-slideshow.sh` (feh itself needs a display, so a small web page stands in for it).
+
+It is behind the compose profile `pi`, so the Dev Container doesn't start it. Run these on the host, from the repo root:
+
+```bash
+docker compose -f .devcontainer/docker-compose.yml --profile pi up -d --build pi
+docker logs -f coolestproject-dev-pi        # sync log
+```
+
+`up pi` starts only this container (it has no `depends_on`). It reaches the API through the host rather than the compose network, so the compose project name doesn't matter.
+
+**ARM emulation on the host.** Docker Desktop (macOS, Windows) runs `linux/arm/v7` images out of the box. On a Linux host, install the QEMU handlers once: `docker run --privileged --rm tonistiigi/binfmt --install arm`. Emulated Chromium is slow: expect minutes per slide, and the first image build (installing Chromium under emulation) takes a while too. Set `PI_PLATFORM=linux/amd64` for a fast native run of the same setup.
+
+Overrides (environment variables when running `docker compose`): `PI_RESOLUTION` (default `1920x1080`), `PI_POLL_INTERVAL_SECONDS` (`30`), `PI_RENDER_TIMEOUT_SECONDS` (`900`), `PI_API_URL`, `PI_CURL_CONNECT_TO`, `PI_PLATFORM`.
+
+**Why `PI_CURL_CONNECT_TO`:** curl resolves every `*.localhost` name to loopback itself and ignores `/etc/hosts` for them, so the container writes a `~/.curlrc` with `connect-to = api.coolestprojects.localhost:8443:host.docker.internal:8443`. The URL, `Host` header and TLS name stay `api.coolestprojects.localhost`; only the TCP connection goes to the host's 8443 publish of the proxy. Chromium runs with `--no-sandbox --disable-dev-shm-usage` (no user namespaces in Docker; the same `--no-sandbox` fallback a real Pi may need).
+
 ## Out of scope / unknowns
 
 - ~~Presentation data format and update mechanism~~ — resolved, see [api.md](api.md#presentation-slide-deck)

@@ -139,6 +139,52 @@ services:
     links:
       - "workspace:workspace"
 
+  # Emulated venue display: a Raspberry Pi 2 (32-bit ARMv7, 1 GB RAM, 4 cores)
+  # running the repo's apps/presentation/sync-deck.sh against the local API.
+  # Opt-in (slow under emulation), so it is not started with the Dev Container:
+  #   docker compose -f .devcontainer/docker-compose.yml --profile pi up -d --build pi
+  # Screen: http://localhost:3008 — log: docker logs -f <project>-pi
+  # See docs/apps/presentation.md ("Emulated Pi in the Dev Container").
+  pi:
+    profiles: ["pi"]
+    platform: ${PI_PLATFORM:-linux/arm/v7}
+    build:
+      context: ./dockerfile_pi
+      dockerfile: Dockerfile
+    container_name: ${PROJECT_NAME:-coolestproject-dev}-pi
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 4
+    shm_size: 256m
+    environment:
+      # Same route a real Pi takes: HTTPS through the TLS proxy. curl is sent
+      # to the host's 8443 publish (PI_CURL_CONNECT_TO, see pi-entrypoint.sh),
+      # so this works whichever compose project/network the Dev Container is in.
+      PRESENTATION_API_URL: ${PI_API_URL:-https://api.coolestprojects.localhost:8443/presentation}
+      PI_CURL_CONNECT_TO: ${PI_CURL_CONNECT_TO:-api.coolestprojects.localhost:8443:host.docker.internal:8443}
+      # Seeded 'presentation' account (apps/api/src/seeder/seed.ts).
+      PRESENTATION_USER: presentation
+      PRESENTATION_PASSWORD: presentation
+      PRESENTATION_RESOLUTION: ${PI_RESOLUTION:-1920x1080}
+      OUTPUT_DIR: /srv/screen/deck
+      SLIDE_LIST_FILE: /srv/screen/deck/slide-list.txt
+      SLIDE_TICK_SECONDS: 1
+      POLL_INTERVAL_SECONDS: ${PI_POLL_INTERVAL_SECONDS:-30}
+      # Generous: emulated Chromium needs minutes per slide.
+      RENDER_TIMEOUT_SECONDS: ${PI_RENDER_TIMEOUT_SECONDS:-900}
+      # Docker gives no user namespaces for Chromium's own sandbox (the
+      # documented fallback on a real Pi, too).
+      RENDER_EXTRA_ARGS: "--no-sandbox --disable-dev-shm-usage"
+    volumes:
+      - ../apps/presentation:/opt/coolestprojects/presentation:ro
+      - ./certs/pki/ca.crt:/usr/local/share/ca-certificates/coolestprojects-dev-ca.crt:ro
+      - pi-deck:/srv/screen/deck
+    ports:
+      - "3008:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
 volumes:
   db-data:
   files-data:
+  pi-deck:
