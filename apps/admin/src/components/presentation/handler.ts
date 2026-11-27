@@ -26,8 +26,6 @@ export interface DeckSlideSummary {
   order: number;
   time: number;
   hash: string;
-  generatedAt: string | null;
-  imageUrl: string;
 }
 
 export interface ProjectOption {
@@ -40,15 +38,10 @@ export interface PresentationPageData {
   slides: DeckSlideSummary[];
   deckHash: string;
   projectOptions?: ProjectOption[];
-  previewImageBase64?: string;
-}
-
-function getApiBaseUrl(): string {
-  return process.env.API_BASE_URL!.replace(/\/$/, '');
-}
-
-function buildSlideImageUrl(key: string, hash: string): string {
-  return `${getApiBaseUrl()}/admin/presentation-slides/preview/${encodeURIComponent(key)}/image?v=${encodeURIComponent(hash)}`;
+  /** Draft preview: the slide as HTML at the canonical 1920x1080. */
+  previewHtml?: string;
+  /** Carousel: one saved slide as HTML at the canonical 1920x1080. */
+  slideHtml?: { key: string; hash: string; html: string };
 }
 
 async function listConfigs(
@@ -78,22 +71,11 @@ async function loadDeck(
   api: NestApiClient,
 ): Promise<{ slides: DeckSlideSummary[]; deckHash: string }> {
   const response = await api.get<{
-    slides: {
-      key: string;
-      order: number;
-      time: number;
-      hash: string;
-      generatedAt: string | null;
-    }[];
+    slides: DeckSlideSummary[];
     hash: string;
   }>('/admin/presentation-slides/preview');
 
-  const slides = response.data.slides.map((slide) => ({
-    ...slide,
-    imageUrl: buildSlideImageUrl(slide.key, slide.hash),
-  }));
-
-  return { slides, deckHash: response.data.hash };
+  return { slides: response.data.slides, deckHash: response.data.hash };
 }
 
 export const Handler = async (
@@ -121,6 +103,24 @@ export const Handler = async (
       return { configs, slides, deckHash, projectOptions: response.data };
     }
 
+    // The browser cannot frame the API's HTML (frame-ancestors), so the
+    // carousel asks for one slide at a time and shows it via srcdoc.
+    if (action === 'slide-html') {
+      const key = payloadString(payload.key);
+      if (!key) {
+        throw new Error('A slide key is required');
+      }
+      const response = await api.get<{ html: string; hash: string }>(
+        `/admin/presentation-slides/preview/${encodeURIComponent(key)}/html`,
+      );
+      return {
+        configs,
+        slides: [],
+        deckHash: '',
+        slideHtml: { key, ...response.data },
+      };
+    }
+
     if (action === 'preview') {
       const slideId = Number(payload.slideId);
       if (!Number.isInteger(slideId)) {
@@ -131,7 +131,7 @@ export const Handler = async (
         ? Number(payload.projectId)
         : undefined;
 
-      const response = await api.post<{ imageBase64: string }>(
+      const response = await api.post<{ html: string }>(
         '/admin/presentation-slides/preview/draft',
         {
           slideId,
@@ -144,7 +144,7 @@ export const Handler = async (
         configs,
         slides,
         deckHash,
-        previewImageBase64: response.data.imageBase64,
+        previewHtml: response.data.html,
       };
     }
 

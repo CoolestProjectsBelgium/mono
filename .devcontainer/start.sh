@@ -18,13 +18,6 @@ update-ca-certificates
 # script backgrounds, regardless of how this script itself was invoked.
 export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--use-system-ca"
 
-# Puppeteer (used by apps/api for presentation PDF export) needs the Chrome
-# binary itself — its shared library runtime deps are baked into the image
-# (see dockerfile_workspace/Dockerfile) so they don't need reinstalling here.
-# The browser binary itself lands in the puppeteer-cache volume, so this is a
-# no-op after the first container start.
-npx puppeteer browsers install chrome
-
 # build database package
 npm run build --workspace=packages/database
 

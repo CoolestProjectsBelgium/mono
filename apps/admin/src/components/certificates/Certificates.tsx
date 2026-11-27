@@ -23,8 +23,18 @@ import type {
   CertificatesPageData,
   CertificateTemplateRecord,
 } from './handler.js';
+import { ScaledHtmlFrame } from '../shared/ScaledHtmlFrame.js';
 
 const api = new ApiClient();
+
+/** A4 landscape (297x210mm at 96dpi) plus the print page's on-screen margins. */
+const CERTIFICATE_PREVIEW_WIDTH = 1160;
+const CERTIFICATE_PREVIEW_HEIGHT = 830;
+
+interface Option {
+  value: string;
+  label: string;
+}
 
 interface ParticipantStatus {
   userId: number;
@@ -37,12 +47,19 @@ interface ParticipantStatus {
   awardWon: boolean;
   awardCategoryName: string | null;
   hasTemplate: boolean;
-  upToDate: boolean;
-  generatedAt: string | null;
 }
 
-function apiBaseUrl(): string {
-  return window.location.origin;
+/** Print page for a selection: no filter = every participant of the event. */
+function printSelectionUrl(
+  printBaseUrl: string,
+  projectId: string | undefined,
+  language: string | undefined,
+): string {
+  const query = new URLSearchParams();
+  if (projectId) query.set('projectId', projectId);
+  if (language) query.set('language', language);
+  const suffix = query.toString();
+  return `${printBaseUrl}/print${suffix ? `?${suffix}` : ''}`;
 }
 
 export const Certificates: React.FC = () => {
@@ -67,7 +84,9 @@ export const Certificates: React.FC = () => {
   const [statuses, setStatuses] = useState<ParticipantStatus[] | null>(null);
   const [loadingStatuses, setLoadingStatuses] = useState(false);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
-  const [previewPdf, setPreviewPdf] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [printProject, setPrintProject] = useState<Option | null>(null);
+  const [printLanguage, setPrintLanguage] = useState<Option | null>(null);
 
   const loadAll = async () => {
     setLoading(true);
@@ -294,7 +313,7 @@ export const Certificates: React.FC = () => {
   const handlePreview = async (status: ParticipantStatus) => {
     const key = `${status.projectId}-${status.userId}`;
     setPreviewKey(key);
-    setPreviewPdf(null);
+    setPreviewHtml(null);
     try {
       const response = await api.getPage({
         pageName: 'Certificates',
@@ -309,13 +328,24 @@ export const Certificates: React.FC = () => {
           text: status.certificateText,
         },
       });
-      setPreviewPdf((response.data as { pdfBase64: string }).pdfBase64);
+      setPreviewHtml((response.data as { html: string }).html);
     } catch (err) {
       console.error('Failed to render certificate preview:', err);
       setError('Unable to render a preview for this participant.');
       setPreviewKey(null);
     }
   };
+
+  const projectOptions: Option[] = [
+    ...new Map(
+      (statuses ?? []).map((status) => [status.projectId, status.projectName]),
+    ),
+  ]
+    .sort(([, left], [, right]) => left.localeCompare(right))
+    .map(([projectId, projectName]) => ({
+      value: String(projectId),
+      label: projectName,
+    }));
 
   if (loading || !data) {
     return (
@@ -520,12 +550,61 @@ export const Certificates: React.FC = () => {
         </Table>
       </Box>
 
-      {/* (d) Per-participant preview + download */}
+      {/* (d) Per-participant preview + print */}
       <Box bg="white" boxShadow="card" p="lg" mb="xl">
         <Box flex alignItems="center" style={{ gap: '16px' }} mb="lg">
           <H3 mb={0}>Participants</H3>
           <Button size="sm" onClick={loadStatuses} disabled={loadingStatuses}>
             {loadingStatuses ? 'Refreshing...' : 'Refresh status'}
+          </Button>
+        </Box>
+        <Text color="grey60" mb="default">
+          Print opens the certificates in a new tab. Use your browser&apos;s
+          Print (Ctrl+P / ⌘P) and choose <strong>Save as PDF</strong>: A4
+          landscape, margins none, scale 100%, background graphics on.
+        </Text>
+        <Box
+          flex
+          flexWrap="wrap"
+          alignItems="flex-end"
+          style={{ gap: '12px' }}
+          mb="lg"
+        >
+          <Box style={{ minWidth: '240px' }}>
+            <Label>Project</Label>
+            <Select
+              value={printProject}
+              options={projectOptions}
+              isClearable
+              placeholder="All projects"
+              onChange={(option: Option | null) => setPrintProject(option)}
+            />
+          </Box>
+          <Box style={{ minWidth: '160px' }}>
+            <Label>Language</Label>
+            <Select
+              value={printLanguage}
+              options={data.languages.map((language) => ({
+                value: language,
+                label: language.toUpperCase(),
+              }))}
+              isClearable
+              placeholder="All languages"
+              onChange={(option: Option | null) => setPrintLanguage(option)}
+            />
+          </Box>
+          <Button
+            as="a"
+            variant="primary"
+            href={printSelectionUrl(
+              data.printBaseUrl,
+              printProject?.value,
+              printLanguage?.value,
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {printProject || printLanguage ? 'Print selection' : 'Print all'}
           </Button>
         </Box>
         <Table>
@@ -534,7 +613,7 @@ export const Certificates: React.FC = () => {
               <TableCell>Participant</TableCell>
               <TableCell>Project</TableCell>
               <TableCell>Award</TableCell>
-              <TableCell>Status</TableCell>
+              <TableCell>Template</TableCell>
               <TableCell />
             </TableRow>
           </TableHead>
@@ -562,17 +641,14 @@ export const Certificates: React.FC = () => {
                     )}
                   </TableCell>
                   <TableCell>
-                    {!status.hasTemplate ? (
-                      <Badge variant="danger">No template</Badge>
-                    ) : status.upToDate ? (
+                    {status.hasTemplate ? (
                       <Badge variant="success">
-                        Generated{' '}
-                        {status.generatedAt
-                          ? new Date(status.generatedAt).toLocaleString()
-                          : ''}
+                        {status.language.toUpperCase()}
                       </Badge>
                     ) : (
-                      <Badge variant="default">Not generated</Badge>
+                      <Badge variant="danger">
+                        No {status.language.toUpperCase()} template
+                      </Badge>
                     )}
                   </TableCell>
                   <TableCell align="right">
@@ -589,11 +665,11 @@ export const Certificates: React.FC = () => {
                         size="sm"
                         variant="primary"
                         disabled={!status.hasTemplate}
-                        href={`${apiBaseUrl()}/admin/certificates/${status.projectId}/${status.userId}/pdf`}
+                        href={`${data.printBaseUrl}/${status.projectId}/${status.userId}/print`}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        Download
+                        Print
                       </Button>
                     </Box>
                   </TableCell>
@@ -620,18 +696,18 @@ export const Certificates: React.FC = () => {
               size="sm"
               onClick={() => {
                 setPreviewKey(null);
-                setPreviewPdf(null);
+                setPreviewHtml(null);
               }}
             >
               Close
             </Button>
           </Box>
-          {previewPdf ? (
-            <embed
-              src={`data:application/pdf;base64,${previewPdf}`}
-              type="application/pdf"
-              width="100%"
-              height="600px"
+          {previewHtml ? (
+            <ScaledHtmlFrame
+              html={previewHtml}
+              width={CERTIFICATE_PREVIEW_WIDTH}
+              height={CERTIFICATE_PREVIEW_HEIGHT}
+              title="Certificate preview"
             />
           ) : (
             <Text>Rendering preview...</Text>

@@ -5,7 +5,7 @@ export class PreviewPresentationSlideDraftDto {
 }
 
 export class PreviewPresentationSlideDraftResponseDto {
-  imageBase64!: string;
+  html!: string;
 }
 
 export class VisibleProjectOptionDto {

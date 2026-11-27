@@ -14,14 +14,12 @@ import { Affiliation } from '@coolestprojects/database';
 import { Attachment } from '@coolestprojects/database';
 import { Award } from '@coolestprojects/database';
 import { Certificate } from '@coolestprojects/database';
-import { CertificateRender } from '@coolestprojects/database';
 import { CertificateTemplate } from '@coolestprojects/database';
 import { Event } from '@coolestprojects/database';
 import { EventTable } from '@coolestprojects/database';
 import { Message } from '@coolestprojects/database';
 import { Municipality } from '@coolestprojects/database';
 import { PresentationCheckin } from '@coolestprojects/database';
-import { PresentationRender } from '@coolestprojects/database';
 import { PresentationSlide } from '@coolestprojects/database';
 import { Project } from '@coolestprojects/database';
 import { Question } from '@coolestprojects/database';
@@ -95,10 +93,8 @@ import configuration from '../config/configuration.js';
             Affiliation,
             Municipality,
             PresentationSlide,
-            PresentationRender,
             PresentationCheckin,
             CertificateTemplate,
-            CertificateRender,
           ],
         };
       },
@@ -128,11 +124,9 @@ import configuration from '../config/configuration.js';
       Affiliation,
       Municipality,
       PresentationSlide,
-      PresentationRender,
       PresentationCheckin,
       Certificate,
       CertificateTemplate,
-      CertificateRender,
       Award,
       Message,
       Log,

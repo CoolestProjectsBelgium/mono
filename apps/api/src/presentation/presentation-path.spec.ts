@@ -3,9 +3,7 @@ import {
   getPresentationAssetsDir,
   getPresentationDir,
   resolvePresentationAssetFilePath,
-  resolvePresentationFilePath,
   sanitizePresentationAssetFilename,
-  sanitizePresentationFilename,
 } from './presentation-path';
 
 const TRAVERSAL = [
@@ -33,22 +31,11 @@ describe('presentation paths', () => {
     else process.env.UPLOAD_ROOT = previousRoot;
   });
 
-  it.each(['slide-1.png', 'Slide_2.JPG', 'a.b.jpeg', 'x.webp'])(
-    'accepts slide filename %s',
-    (name) => {
-      expect(sanitizePresentationFilename(name)).toBe(name);
-    },
-  );
-
-  it.each([...TRAVERSAL, 'logo.svg', 'anim.gif'])(
-    'rejects slide filename %j',
-    (name) => {
-      expect(sanitizePresentationFilename(name)).toBeNull();
-      expect(resolvePresentationFilePath(3, name)).toBeNull();
-    },
-  );
-
-  it('additionally allows svg and gif for assets', () => {
+  it('accepts png, jpg, webp, svg and gif assets', () => {
+    expect(sanitizePresentationAssetFilename('Slide_2.JPG')).toBe(
+      'Slide_2.JPG',
+    );
+    expect(sanitizePresentationAssetFilename('x.webp')).toBe('x.webp');
     expect(sanitizePresentationAssetFilename('logo.svg')).toBe('logo.svg');
     expect(sanitizePresentationAssetFilename('anim.GIF')).toBe('anim.GIF');
   });
@@ -61,9 +48,6 @@ describe('presentation paths', () => {
   it('scopes files to the event directory under UPLOAD_ROOT', () => {
     expect(getPresentationDir(3)).toBe(
       path.join('/data/uploads', 'presentations', '3'),
-    );
-    expect(resolvePresentationFilePath(3, 'slide-1.png')).toBe(
-      path.join('/data/uploads', 'presentations', '3', 'slide-1.png'),
     );
     expect(getPresentationAssetsDir(3)).toBe(
       path.join('/data/uploads', 'presentations', '3', 'assets'),

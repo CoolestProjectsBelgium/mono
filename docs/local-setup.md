@@ -13,7 +13,6 @@ Supported local development path: **VS Code / Cursor Dev Container**.
 2. `postCreateCommand` runs `npm install`.
 3. `postStartCommand` runs [`.devcontainer/start.sh`](../.devcontainer/start.sh), which:
    - Trusts the dev CA in the container's system store (see [Certificates](#certificates))
-   - Installs headless Chrome's runtime shared libraries (`libnspr4`, `libnss3`, etc. — the base image ships none) and the Chrome binary itself (`npx puppeteer browsers install chrome`), for `apps/api`'s presentation slide-deck rendering (Puppeteer) — see [Presentation slide deck](apps/api.md#presentation-slide-deck)
    - Builds `packages/database` and `apps/api`
    - Seeds the database (`npm run seed-db --workspace=apps/api`)
    - Starts all apps in the background, with each app's output in `/tmp/<name>.log` (`admin`, `api`, `eventguide`, `registration`, `voting`). SQL statements are not logged unless `DB_LOGGING=true` is set
@@ -83,14 +82,9 @@ certutil -addstore -user Root .devcontainer\certs\pki\ca.crt
 
 Restart the browser after installing the CA.
 
-## Puppeteer / headless Chrome
+## No headless Chrome in the container
 
-`apps/api` renders the presentation slide deck (Handlebars → HTML → Puppeteer screenshot — see [apps/api.md](apps/api.md#presentation-slide-deck)) via Puppeteer/Chrome. Two container-specific things `start.sh` handles that a bare `npm install` doesn't:
-
-- **Chrome's runtime shared libraries.** The base image ships none of what headless Chrome links against at launch (`libnspr4`, `libnss3`, `libgtk-3-0t64`, etc.) — without them Chrome downloads fine but fails at launch with `error while loading shared libraries`. `start.sh` installs them via `apt-get` and then runs `npx puppeteer browsers install chrome`.
-- **`--no-sandbox`.** `PresentationService.screenshotHtml()` passes `args: ['--no-sandbox']` to `puppeteer.launch()`. Containers (dev and deploy) run as root with no user-namespace sandboxing available, which Chrome's zygote process refuses to start under otherwise (`Running as root without --no-sandbox is not supported`, https://crbug.com/638180).
-
-If you change either of these, verify by actually rendering a slide (e.g. through the AdminJS **Presentation** page's preview), not just that Chrome downloaded — a missing shared library or a missing `--no-sandbox` only surfaces when Chrome actually tries to launch.
+Nothing in the repo runs a browser server-side any more: slides are rendered on the Raspberry Pi and certificates are printed from the staff member's browser (see [apps/api.md](apps/api.md#rendering-without-a-server-side-browser)). The Dev Container therefore no longer installs Chrome or its shared libraries. To try `apps/presentation/sync-deck.sh` locally, install `jq` and a Chromium, point `RENDER_CMD` at it and pass `RENDER_EXTRA_ARGS=--no-sandbox` (the container runs as root), against `PRESENTATION_API_URL=http://localhost:3001/presentation` with the seeded `presentation`/`presentation` account.
 
 ## Manual commands
 

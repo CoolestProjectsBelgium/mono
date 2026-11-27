@@ -4,6 +4,12 @@
 # venue display (e.g. a Raspberry Pi). Delta-mode: a single cheap list
 # call decides what changed (each slide's hash, plus a deck-level rollup
 # hash), and only slides whose hash actually changed are re-downloaded.
+#
+# Slides arrive as self-contained HTML (images inlined) and are rendered to
+# PNG right here with headless Chromium — the API does not run a browser.
+# The display clients (feh/imv) only ever see the finished PNGs. A slide
+# whose download or render fails keeps its previous PNG on screen and is
+# retried on the next pass.
 # Resilient to a flaky/offline connection: every HTTP call retries with
 # backoff, and a failed sync pass just waits for the next poll instead
 # of crashing the service.
@@ -25,7 +31,8 @@
 #   PRESENTATION_API_URL       required — e.g. https://api.coolestprojects.example/presentation
 #   PRESENTATION_USER          required — HTTP Basic auth (the 'presentation'-type Account)
 #   PRESENTATION_PASSWORD      required
-#   PRESENTATION_RESOLUTION    optional — WIDTHxHEIGHT, e.g. 1920x1080 (default: server picks 1920x1080).
+#   PRESENTATION_RESOLUTION    optional — WIDTHxHEIGHT, e.g. 1920x1080 (default: 1920x1080). Also the size
+#                              each slide is rendered at on this device.
 #                              Must be one of the API's allowed resolutions — GET /presentation/resolutions
 #                              lists them. Only checked here for shape (WIDTHxHEIGHT); an unsupported value
 #                              is rejected by the server (HTTP 400) on every request, which shows up as a
@@ -34,6 +41,16 @@
 #                              if the API happens to be unreachable at boot.
 #   OUTPUT_DIR                 optional — where slide images + manifest.json land (default: ./deck next to this script)
 #   POLL_INTERVAL_SECONDS      optional — seconds between passes in loop mode (default: 60)
+#
+# Rendering (all optional):
+#   RENDER_CMD                 browser binary used to render slides (default: the first of `chromium`,
+#                              `chromium-browser` found on PATH — the Raspberry Pi OS package is
+#                              `chromium` on Bookworm, `chromium-browser` on Bullseye and older)
+#   RENDER_TIMEOUT_SECONDS     max seconds for one slide render before it is killed and retried next
+#                              pass (default: 300 — generous on purpose: render speed doesn't matter,
+#                              this only stops a hung browser from blocking the sync loop forever)
+#   RENDER_EXTRA_ARGS          extra flags for the browser, word-split (e.g. --no-sandbox when this
+#                              runs as root, which Chromium otherwise refuses)
 #
 # Display-client hand-off (all optional — skip these entirely if nothing
 # reads SLIDE_LIST_FILE or ON_DECK_CHANGED_CMD). Consumed by slideshow.sh,
@@ -57,7 +74,10 @@
 #                              display client, since neither feh nor imv notices a changed
 #                              filelist on its own. See slideshow.sh.
 #
-# Requires: curl, jq
+# Requires: curl, jq, chromium (or chromium-browser), coreutils `timeout`.
+# Recommended: fonts-liberation (metric-compatible stand-in for Arial, the
+# slides' default font). A template naming another typeface needs that font
+# installed on the device.
 
 set -euo pipefail
 
@@ -71,6 +91,9 @@ SLIDE_LIST_FILE="${SLIDE_LIST_FILE:-}"
 SLIDE_TICK_SECONDS="${SLIDE_TICK_SECONDS:-1}"
 ON_DECK_CHANGED_CMD="${ON_DECK_CHANGED_CMD:-}"
 PRESENTATION_RESOLUTION="${PRESENTATION_RESOLUTION:-}"
+RENDER_CMD="${RENDER_CMD:-}"
+RENDER_TIMEOUT_SECONDS="${RENDER_TIMEOUT_SECONDS:-300}"
+RENDER_EXTRA_ARGS="${RENDER_EXTRA_ARGS:-}"
 
 # curl retry flags cover a single request's transient failures (dropped
 # connection, timeout, 5xx); the outer loop (run_loop) is what carries the
@@ -109,22 +132,88 @@ require_env() {
     log "PRESENTATION_RESOLUTION must look like WIDTHxHEIGHT, e.g. 1920x1080 (got '${PRESENTATION_RESOLUTION}')"
     exit 1
   fi
+
+  if ! [[ "$RENDER_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
+    log "RENDER_TIMEOUT_SECONDS must be a positive integer (got '${RENDER_TIMEOUT_SECONDS}')"
+    exit 1
+  fi
+}
+
+# The size slides are rendered at: the requested resolution, or the API's
+# default (1920x1080) when none is set — the HTML is laid out for exactly
+# this viewport.
+render_size() {
+  local resolution="${PRESENTATION_RESOLUTION:-1920x1080}"
+  printf '%s,%s' "${resolution%x*}" "${resolution#*x}"
 }
 
 require_tools() {
   local missing=()
   command -v curl >/dev/null 2>&1 || missing+=(curl)
   command -v jq >/dev/null 2>&1 || missing+=(jq)
+  command -v timeout >/dev/null 2>&1 || missing+=(coreutils)
+
+  if [[ -z "$RENDER_CMD" ]]; then
+    local candidate
+    for candidate in chromium chromium-browser; do
+      if command -v "$candidate" >/dev/null 2>&1; then
+        RENDER_CMD="$candidate"
+        break
+      fi
+    done
+  fi
+  if [[ -z "$RENDER_CMD" ]] || ! command -v "$RENDER_CMD" >/dev/null 2>&1; then
+    missing+=(chromium)
+  fi
+
   if (( ${#missing[@]} > 0 )); then
-    log "Missing required tool(s): ${missing[*]} — install with 'sudo apt install ${missing[*]}'"
+    log "Missing required tool(s): ${missing[*]} — install with 'sudo apt install ${missing[*]}' (on Bullseye or older the browser package is chromium-browser)"
     exit 1
   fi
+}
+
+# Renders one slide's HTML file to a PNG at render_size(). A throwaway
+# profile per render keeps it from ever clashing with a browser already
+# running on the device (or a previous render that was killed). Returns
+# non-zero — leaving no output file — on a failed or timed-out render.
+render_slide() {
+  local html_file="$1" png_file="$2"
+  local profile_dir="${TMP_DIR}/chromium-profile"
+  local render_log="${TMP_DIR}/render.log"
+  rm -rf "$profile_dir" "$png_file"
+
+  local extra_args=()
+  # Word-splitting is the point here: RENDER_EXTRA_ARGS holds several flags.
+  # shellcheck disable=SC2206
+  [[ -n "$RENDER_EXTRA_ARGS" ]] && extra_args=($RENDER_EXTRA_ARGS)
+
+  if timeout --kill-after=10 "$RENDER_TIMEOUT_SECONDS" "$RENDER_CMD" \
+      --headless \
+      --disable-gpu \
+      --no-first-run \
+      --no-default-browser-check \
+      --disable-extensions \
+      --hide-scrollbars \
+      --force-device-scale-factor=1 \
+      --user-data-dir="$profile_dir" \
+      --window-size="$(render_size)" \
+      --screenshot="$png_file" \
+      "${extra_args[@]}" \
+      "file://${html_file}" >"$render_log" 2>&1 \
+    && [[ -s "$png_file" ]]; then
+    rm -rf "$profile_dir"
+    return 0
+  fi
+
+  log "Render failed for $(basename "$html_file"): $(tail -n 3 "$render_log" 2>/dev/null | tr '\n' ' ')"
+  rm -rf "$profile_dir" "$png_file"
+  return 1
 }
 
 api_get() {
   # $1 = path relative to PRESENTATION_API_URL (may be empty for the list
   # endpoint itself), written to stdout. Covers both the list call and the
-  # per-slide image download, so PRESENTATION_RESOLUTION only needs wiring
+  # per-slide HTML download, so PRESENTATION_RESOLUTION only needs wiring
   # in this one place.
   local path="$1"
   local url="${PRESENTATION_API_URL%/}"
@@ -226,15 +315,23 @@ sync_once() {
       continue
     fi
 
-    local tmp_file="${TMP_DIR}/${file}.download"
-    if api_get "$(safe_filename "$key")" > "$tmp_file"; then
-      mv -f "$tmp_file" "${OUTPUT_DIR}/${file}"
-      updated=$((updated + 1))
-      log "Synced ${key} (hash ${hash})"
-    else
-      rm -f "$tmp_file"
+    local tmp_html="${TMP_DIR}/$(safe_filename "$key").html"
+    local tmp_png="${TMP_DIR}/${file}"
+    if ! api_get "$(safe_filename "$key")/html" > "$tmp_html"; then
+      rm -f "$tmp_html"
       failed=$((failed + 1))
       log "Failed to download slide ${key} — will retry next pass"
+    elif ! render_slide "$tmp_html" "$tmp_png"; then
+      rm -f "$tmp_html"
+      failed=$((failed + 1))
+      log "Failed to render slide ${key} — keeping the previous image, will retry next pass"
+    else
+      rm -f "$tmp_html"
+      # Same filesystem as OUTPUT_DIR, so this replace is atomic: the
+      # display never sees a half-written image.
+      mv -f "$tmp_png" "${OUTPUT_DIR}/${file}"
+      updated=$((updated + 1))
+      log "Synced ${key} (hash ${hash})"
     fi
   done < <(jq -r '.slides[] | [.key, .hash] | @tsv' <<<"$list_json")
 

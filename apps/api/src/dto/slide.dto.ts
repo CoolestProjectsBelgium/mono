@@ -3,7 +3,6 @@ export class SlideSummaryDto {
   order!: number;
   time!: number;
   hash!: string;
-  generatedAt!: string | null;
 }
 
 export class SlideListResponseDto {

@@ -78,10 +78,18 @@ Workflow: [`.github/workflows/deploy-prod.yml`](../.github/workflows/deploy-prod
 
 After rsync, before API restart:
 
-1. SSH: `node apply-views.cjs` in the remote `app/` directory (reads `sql-views/` bundled from `apps/admin/src/components/admin/SQL-data/`).
+1. SSH: `node apply-views.cjs` in the remote `app/` directory. It reads the API's `.env`, then:
+   1. runs every `db-migrations/*.cjs` (bundled from `build_tools/db-migrations/`) in file-name order;
+   2. applies `sql-views/` (bundled from `apps/admin/src/components/admin/SQL-data/`).
 2. API restart runs Sequelize with `DB_SYNC_ALTER=true` → `sync({ alter: true })` for model/table columns.
 
-Skip view apply: `deploy.mjs --skip-views`.
+Skip migrations and views: `deploy.mjs --skip-views`.
+
+**`db-migrations/`** is for changes `sync({ alter: true })` cannot make, mainly dropping tables (and the upload files that belonged to them). There is no tracking table: every migration runs on **every** api deploy, so each must be idempotent (`DROP TABLE IF EXISTS`, delete only files that match a strict pattern). A migration is a CommonJS module exporting `description` and `async up({ query, uploadRoot, log })`; name it `YYYY-MM-DD-<what>.cjs`. Remove a migration once it has run on test and prod.
+
+| Migration | What it does |
+|-----------|--------------|
+| `2026-11-27-drop-render-caches.cjs` | Drops `CertificateRenders` and `PresentationRenders` (Puppeteer render caches; their foreign keys with no `ON DELETE` would block deleting projects, users and events). Deletes the cached `slide-<id>[-<n>]-<W>x<H>.png` and `certificate-<project>-<user>.pdf` files; slide backdrops and `assets/` stay. |
 
 ### Apps
 
@@ -96,7 +104,7 @@ Skip view apply: `deploy.mjs --skip-views`.
 
 `cdj-web-int` is **not** in `deploy-all`. Run `npm run archive-cpbe` (downloads gitignored photos), then `npm run deploy -- --app cdj-web-int --env prod` (rsync to `public_html/cdj-web-int`). Pack fails if `apps/cdj-web-int/images/` is empty.
 
-Pack Node apps on **Linux** (Dev Container) so `sharp` / `bcrypt` native addons match Agency. Puppeteer Chromium is skipped (`PUPPETEER_SKIP_DOWNLOAD=1`). Admin pack Rollup-builds custom components once, then copies `frontend/assets/components.bundle.js` into the artifact. Dest serves that file; it does not compile AdminJS at boot. `.adminjs/` is rsync-excluded.
+Pack Node apps on **Linux** (Dev Container) so `sharp` / `bcrypt` native addons match Agency. Admin pack Rollup-builds custom components once, then copies `frontend/assets/components.bundle.js` into the artifact. Dest serves that file; it does not compile AdminJS at boot. `.adminjs/` is rsync-excluded.
 
 Smoke for Node: `fetch` the component `publicUrl` + `smokePath` from the deploy runner, with up to ~60s of retries while systemd respawns the process. API smoke uses `/settings` (a public JSON route). `/api` is Swagger UI and is **not** mounted when `NODE_ENV=production`, so it 404s on the live estate. Admin smoke uses `/admin` (login redirect 302 counts as pass). Do not probe `127.0.0.1:<port>` over SSH — Level27 Node components listen in an isolated network namespace (`IP_NS`), so localhost from the SSH shell never reaches the app. If smoke still fails, check the remote `app/.env` (`DB_HOST` must reach `db-dev`) and whether `node main.js` is running; deploy never overwrites an existing `.env`.
 

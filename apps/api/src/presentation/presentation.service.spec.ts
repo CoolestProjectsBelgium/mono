@@ -6,30 +6,15 @@ import {
   Attachment,
   Event,
   PresentationCheckin,
-  PresentationRender,
   PresentationSlide,
   Project,
 } from '@coolestprojects/database';
 import { PresentationService } from './presentation.service';
 
-const screenshot = vi.fn().mockResolvedValue(Buffer.from('fake-png'));
-const newPage = vi.fn().mockResolvedValue({
-  setViewport: vi.fn().mockResolvedValue(undefined),
-  setContent: vi.fn().mockResolvedValue(undefined),
-  screenshot,
-});
-const closeBrowser = vi.fn().mockResolvedValue(undefined);
-const launch = vi.fn().mockResolvedValue({ newPage, close: closeBrowser });
-
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: (...args: unknown[]): unknown => launch(...args) },
-}));
-
 vi.mock('node:fs/promises', () => ({
-  mkdir: vi.fn().mockResolvedValue(undefined),
-  writeFile: vi.fn().mockResolvedValue(undefined),
-  readFile: vi.fn().mockResolvedValue(Buffer.from('cached-png')),
+  readFile: vi.fn().mockResolvedValue(Buffer.from('image-bytes')),
+  readdir: vi.fn().mockRejectedValue(new Error('ENOENT')),
+  stat: vi.fn(),
 }));
 
 describe('PresentationService', () => {
@@ -38,9 +23,6 @@ describe('PresentationService', () => {
   let projectFindAll: Mock;
   let presentationSlideFindAll: Mock;
   let presentationSlideFindOne: Mock;
-  let presentationRenderFindAll: Mock;
-  let presentationRenderFindOne: Mock;
-  let presentationRenderCreate: Mock;
   let presentationCheckinUpsert: Mock;
 
   const event = {
@@ -63,14 +45,6 @@ describe('PresentationService', () => {
     projectFindAll = vi.fn().mockResolvedValue([]);
     presentationSlideFindAll = vi.fn().mockResolvedValue([]);
     presentationSlideFindOne = vi.fn().mockResolvedValue(null);
-    presentationRenderFindAll = vi.fn().mockResolvedValue([]);
-    presentationRenderFindOne = vi.fn().mockResolvedValue(null);
-    presentationRenderCreate = vi.fn().mockImplementation((data) =>
-      Promise.resolve({
-        ...data,
-        update: vi.fn().mockResolvedValue(undefined),
-      }),
-    );
     presentationCheckinUpsert = vi.fn().mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -90,14 +64,6 @@ describe('PresentationService', () => {
           useValue: {
             findAll: presentationSlideFindAll,
             findOne: presentationSlideFindOne,
-          },
-        },
-        {
-          provide: getModelToken(PresentationRender),
-          useValue: {
-            findAll: presentationRenderFindAll,
-            findOne: presentationRenderFindOne,
-            create: presentationRenderCreate,
           },
         },
         {
@@ -250,84 +216,10 @@ describe('PresentationService', () => {
       expect(first.slides[0].hash).not.toBe(second.slides[0].hash);
       expect(first.hash).not.toBe(second.hash);
     });
-
-    it('never touches Puppeteer just to list slides', async () => {
-      presentationSlideFindAll.mockResolvedValue([
-        {
-          id: 10,
-          order: 0,
-          time: 20,
-          dataSource: 'projects',
-          cardinality: 'perRecord',
-          body: 'x',
-          imagePath: null,
-        },
-      ]);
-      projectFindAll.mockResolvedValue([tabledProject()]);
-
-      await service.listSlides(1);
-
-      expect(launch).not.toHaveBeenCalled();
-    });
   });
 
   describe('getSlideMeta', () => {
-    it('never renders — reports generatedAt: null when nothing is cached yet', async () => {
-      presentationSlideFindAll.mockResolvedValue([
-        {
-          id: 12,
-          order: 0,
-          time: 10,
-          dataSource: 'none',
-          cardinality: 'single',
-          body: 'x',
-          imagePath: null,
-        },
-      ]);
-
-      const meta = await service.getSlideMeta(1, 'slide-12');
-
-      expect(meta.generatedAt).toBeNull();
-      expect(launch).not.toHaveBeenCalled();
-    });
-
-    it('reports the cached generatedAt when the hash still matches', async () => {
-      const config = {
-        id: 12,
-        order: 0,
-        time: 10,
-        dataSource: 'none',
-        cardinality: 'single',
-        body: 'x',
-        imagePath: null,
-      };
-      presentationSlideFindAll.mockResolvedValue([config]);
-
-      const hash = (await service.getSlideMeta(1, 'slide-12')).hash;
-      const generatedAt = new Date();
-      presentationRenderFindOne.mockResolvedValue({
-        contentHash: hash,
-        generatedAt,
-        imagePath: 'slide-12.png',
-      });
-
-      const meta = await service.getSlideMeta(1, 'slide-12');
-
-      expect(meta.generatedAt).toBe(generatedAt);
-      expect(launch).not.toHaveBeenCalled();
-    });
-
-    it('throws for an unknown slide key', async () => {
-      presentationSlideFindAll.mockResolvedValue([]);
-
-      await expect(service.getSlideMeta(1, 'slide-999')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-    });
-  });
-
-  describe('getSlideImage', () => {
-    it('renders via Puppeteer and caches on a miss', async () => {
+    it('returns the same hash as the slide list', async () => {
       presentationSlideFindAll.mockResolvedValue([
         {
           id: 12,
@@ -340,67 +232,90 @@ describe('PresentationService', () => {
         },
       ]);
 
-      const result = await service.getSlideImage(1, 'slide-12');
+      const meta = await service.getSlideMeta(1, 'slide-12');
+      const { slides } = await service.listSlides(1);
 
-      expect(launch).toHaveBeenCalledTimes(1);
-      expect(presentationRenderCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ eventId: 1, slideKey: 'slide-12' }),
+      expect(meta).toEqual({ hash: slides[0].hash });
+    });
+
+    it('throws for an unknown slide key', async () => {
+      presentationSlideFindAll.mockResolvedValue([]);
+
+      await expect(service.getSlideMeta(1, 'slide-999')).rejects.toBeInstanceOf(
+        NotFoundException,
       );
-      expect(result.hash).toBeTruthy();
     });
+  });
 
-    it('skips Puppeteer entirely on a cache hit', async () => {
-      const config = {
-        id: 12,
-        order: 0,
-        time: 10,
-        dataSource: 'none',
-        cardinality: 'single',
-        body: '<h1>hi</h1>',
-        imagePath: null,
-      };
-      presentationSlideFindAll.mockResolvedValue([config]);
-
-      const first = await service.getSlideImage(1, 'slide-12');
-      presentationRenderFindOne.mockResolvedValue({
-        contentHash: first.hash,
-        generatedAt: first.generatedAt,
-        imagePath: 'slide-12.png',
-      });
-      launch.mockClear();
-
-      await service.getSlideImage(1, 'slide-12');
-
-      expect(launch).not.toHaveBeenCalled();
-    });
-
-    it('re-renders when the cached hash no longer matches the current content', async () => {
-      const config = {
-        id: 12,
-        order: 0,
-        time: 10,
-        dataSource: 'none',
-        cardinality: 'single',
-        body: '<h1>v1</h1>',
-        imagePath: null,
-      };
-      presentationSlideFindAll.mockResolvedValue([config]);
-
-      const first = await service.getSlideImage(1, 'slide-12');
-      presentationRenderFindOne.mockResolvedValue({
-        contentHash: first.hash,
-        generatedAt: first.generatedAt,
-        imagePath: 'slide-12.png',
-        update: vi.fn().mockResolvedValue(undefined),
-      });
+  describe('getSlideHtml', () => {
+    it('returns the compiled slide as a standalone document with the list hash', async () => {
       presentationSlideFindAll.mockResolvedValue([
-        { ...config, body: '<h1>v2</h1>' },
+        {
+          id: 12,
+          order: 0,
+          time: 10,
+          dataSource: 'none',
+          cardinality: 'single',
+          body: '<h1>{{event.eventTitle}}</h1>',
+          imagePath: null,
+        },
       ]);
-      launch.mockClear();
 
-      await service.getSlideImage(1, 'slide-12');
+      const result = await service.getSlideHtml(1, 'slide-12');
+      const { slides } = await service.listSlides(1);
 
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(result.hash).toBe(slides[0].hash);
+      expect(result.html).toMatch(/^<!DOCTYPE html>/);
+      expect(result.html).toContain(
+        '<div class="presentation-canonical-canvas"><h1>Coolest Projects</h1></div>',
+      );
+    });
+
+    it('fills a perRecord slide from its project', async () => {
+      presentationSlideFindAll.mockResolvedValue([
+        {
+          id: 10,
+          order: 0,
+          time: 20,
+          dataSource: 'projects',
+          cardinality: 'perRecord',
+          body: '{{record.name}} @ {{record.tableName}}',
+          imagePath: null,
+        },
+      ]);
+      projectFindAll.mockResolvedValue([tabledProject({ id: 4 })]);
+
+      const { html } = await service.getSlideHtml(1, 'slide-10-4');
+
+      expect(html).toContain('Robot Dog @ Tafel_5');
+    });
+
+    it('inlines the slide background as a data URI', async () => {
+      presentationSlideFindAll.mockResolvedValue([
+        {
+          id: 12,
+          order: 0,
+          time: 10,
+          dataSource: 'none',
+          cardinality: 'single',
+          body: 'x',
+          imagePath: 'backdrop.png',
+        },
+      ]);
+
+      const { html } = await service.getSlideHtml(1, 'slide-12');
+
+      expect(html).toContain(
+        `url('data:image/png;base64,${Buffer.from('image-bytes').toString('base64')}')`,
+      );
+    });
+
+    it('throws for an unknown slide key', async () => {
+      presentationSlideFindAll.mockResolvedValue([]);
+
+      await expect(service.getSlideHtml(1, 'slide-999')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 
@@ -422,7 +337,7 @@ describe('PresentationService', () => {
       );
     });
 
-    it('rejects an unsupported resolution on getSlideImage', async () => {
+    it('rejects an unsupported resolution', async () => {
       presentationSlideFindAll.mockResolvedValue([
         {
           id: 12,
@@ -436,11 +351,14 @@ describe('PresentationService', () => {
       ]);
 
       await expect(
-        service.getSlideImage(1, 'slide-12', '999x999'),
+        service.getSlideHtml(1, 'slide-12', '999x999'),
       ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.listSlides(1, '999x999')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
 
-    it('caches getSlideImage separately per resolution', async () => {
+    it('lays the slide out for the requested resolution, scaling the 1920x1080 canvas', async () => {
       presentationSlideFindAll.mockResolvedValue([
         {
           id: 12,
@@ -453,36 +371,11 @@ describe('PresentationService', () => {
         },
       ]);
 
-      await service.getSlideImage(1, 'slide-12', '1280x720');
+      const { html } = await service.getSlideHtml(1, 'slide-12', '1280x720');
 
-      expect(presentationRenderFindOne).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ resolution: '1280x720' }),
-        }),
-      );
-      expect(presentationRenderCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          slideKey: 'slide-12',
-          resolution: '1280x720',
-        }),
-      );
-
-      // A cached render for one resolution must not be treated as a hit for another.
-      presentationRenderFindOne.mockImplementation(
-        ({ where }: { where: { resolution: string } }) =>
-          where.resolution === '1280x720'
-            ? Promise.resolve({
-                contentHash: 'irrelevant',
-                generatedAt: new Date(),
-                imagePath: 'slide-12-1280x720.png',
-              })
-            : Promise.resolve(null),
-      );
-      launch.mockClear();
-
-      await service.getSlideImage(1, 'slide-12', '1920x1080');
-
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(html).toContain('width: 1280px;');
+      expect(html).toContain('height: 720px;');
+      expect(html).toContain(`transform: scale(${1280 / 1920});`);
     });
 
     it('defaults to 1920x1080 when no resolution is given', async () => {
@@ -498,11 +391,10 @@ describe('PresentationService', () => {
         },
       ]);
 
-      await service.getSlideImage(1, 'slide-12');
+      const { html } = await service.getSlideHtml(1, 'slide-12');
 
-      expect(presentationRenderCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ resolution: '1920x1080' }),
-      );
+      expect(html).toContain('width: 1920px;');
+      expect(html).toContain('transform: scale(1);');
     });
   });
 
@@ -515,7 +407,7 @@ describe('PresentationService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('renders a none-sourced slide with the caller-supplied body, without touching the render cache or disk', async () => {
+    it('renders a none-sourced slide with the caller-supplied body at the canonical size', async () => {
       presentationSlideFindOne.mockResolvedValue({
         id: 12,
         dataSource: 'none',
@@ -523,20 +415,13 @@ describe('PresentationService', () => {
         imagePath: null,
       });
 
-      const { writeFile } = (await vi.importMock('node:fs/promises')) as {
-        writeFile: Mock;
-      };
-      writeFile.mockClear();
-
-      const buffer = await service.previewSlideDraft(1, {
+      const html = await service.previewSlideDraft(1, {
         slideId: 12,
         body: '<h1>draft</h1>',
       });
 
-      expect(buffer).toEqual(Buffer.from('fake-png'));
-      expect(launch).toHaveBeenCalledTimes(1);
-      expect(writeFile).not.toHaveBeenCalled();
-      expect(presentationRenderCreate).not.toHaveBeenCalled();
+      expect(html).toContain('<h1>draft</h1>');
+      expect(html).toContain('width: 1920px;');
       expect(projectFindAll).not.toHaveBeenCalled();
     });
 
@@ -552,13 +437,13 @@ describe('PresentationService', () => {
         tabledProject({ id: 2 }),
       ]);
 
-      await service.previewSlideDraft(1, {
+      const html = await service.previewSlideDraft(1, {
         slideId: 11,
-        body: '{{records.length}}',
+        body: '<p>{{records.length}}</p>',
       });
 
       expect(projectFindAll).toHaveBeenCalledTimes(1);
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(html).toContain('<p>2</p>');
     });
 
     it('renders a perRecord/projects slide against the requested project', async () => {
@@ -573,13 +458,13 @@ describe('PresentationService', () => {
         tabledProject({ id: 2, name: 'B project' }),
       ]);
 
-      await service.previewSlideDraft(1, {
+      const html = await service.previewSlideDraft(1, {
         slideId: 10,
-        body: '{{record.name}}',
+        body: '<p>{{record.name}}</p>',
         projectId: 2,
       });
 
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(html).toContain('<p>B project</p>');
     });
 
     it('falls back to the first visible project when no projectId is given', async () => {
@@ -592,8 +477,11 @@ describe('PresentationService', () => {
       projectFindAll.mockResolvedValue([tabledProject({ id: 1 })]);
 
       await expect(
-        service.previewSlideDraft(1, { slideId: 10, body: '{{record.name}}' }),
-      ).resolves.toEqual(Buffer.from('fake-png'));
+        service.previewSlideDraft(1, {
+          slideId: 10,
+          body: '<p>{{record.name}}</p>',
+        }),
+      ).resolves.toContain('<p>Robot Dog</p>');
     });
 
     it('throws when a perRecord/projects slide has no visible project to preview with', async () => {

@@ -34,7 +34,7 @@ Default seed logins for this app (from API seeder, `apps/api/src/seeder/seed.ts`
 
 - `packages/database` — Sequelize models (direct DB access)
 - MySQL — same database as API
-- `apps/api` — floorplan list/upload/activate via `AdminController` (`/admin/floorplans*`), presentation-asset list/upload/delete (`/admin/presentation-assets*`), presentation-deck preview/quick-edit (`/admin/presentation-slides/preview*`), certificate status/preview/pdf/assets via the dedicated `CertificateController` (`/admin/certificates*` — its own controller, not `AdminController`, but guarded the same way with `MandatoryAdminCookieGuard`), and voting admin actions, proxied from page handlers with the staff `adminjs` session cookie via `NestApiClient` (`apps/admin/src/api/nest-api-client.ts`). These server-to-server calls use the same `API_BASE_URL` as the browser (`https://api.coolestprojects.localhost:8443`). That hostname's `.localhost` TLD always resolves to loopback by default (RFC 6761), which is only correct from the host machine itself — so `workspace` has `extra_hosts` entries in `.devcontainer/docker-compose.yml` mapping every `*.coolestprojects.localhost` name to `host-gateway` (the host's own IP as seen from the container). That sends the request out to the host, where it hits Docker's existing `8443:443`/`8080:80` publish on `proxy` via hairpin NAT — the same path, port, and URL a browser uses; no `proxy` image changes needed. PictureSelector loads attachment images in the browser the same way, from `API_BASE_URL/projectinfo/attachments/*` (same cookie); the Presentation page's carousel `<img>` tags load `API_BASE_URL/admin/presentation-slides/preview/:key/image` directly for the same reason. Admin must **not** read or write `UPLOAD_ROOT` on the admin host.
+- `apps/api` — floorplan list/upload/activate via `AdminController` (`/admin/floorplans*`), presentation-asset list/upload/delete (`/admin/presentation-assets*`), presentation-deck preview/quick-edit (`/admin/presentation-slides/preview*` — slides come back as HTML and are shown in sandboxed `srcdoc` iframes via `components/shared/ScaledHtmlFrame.tsx`, not as PNGs), certificate status/preview/print/assets via the dedicated `CertificateController` (`/admin/certificates*` — its own controller, not `AdminController`, but guarded the same way with `MandatoryAdminCookieGuard`), and voting admin actions, proxied from page handlers with the staff `adminjs` session cookie via `NestApiClient` (`apps/admin/src/api/nest-api-client.ts`). These server-to-server calls use the same `API_BASE_URL` as the browser (`https://api.coolestprojects.localhost:8443`). That hostname's `.localhost` TLD always resolves to loopback by default (RFC 6761), which is only correct from the host machine itself — so `workspace` has `extra_hosts` entries in `.devcontainer/docker-compose.yml` mapping every `*.coolestprojects.localhost` name to `host-gateway` (the host's own IP as seen from the container). That sends the request out to the host, where it hits Docker's existing `8443:443`/`8080:80` publish on `proxy` via hairpin NAT — the same path, port, and URL a browser uses; no `proxy` image changes needed. PictureSelector loads attachment images in the browser the same way, from `API_BASE_URL/projectinfo/attachments/*` (same cookie); the Presentation page's carousel instead gets each slide's HTML through its page handler (`slide-html` action), because the API's `frame-ancestors 'self'` blocks framing API URLs from the admin origin. Admin must **not** read or write `UPLOAD_ROOT` on the admin host.
 
 Sequelize models registered in `apps/admin/src/database.ts` must include every association target (including through-models like `UserProject`). Omitting one crashes AdminJS boot with `X has not been defined`.
 
@@ -136,11 +136,11 @@ resource remains available (event-scoped list/search) as an escape hatch.
 
 ### Certificates
 
-The **Certificates** page (`apps/admin/src/components/certificates/`) generates a per-participant PDF certificate —
-one PDF per project+user pair, not per project — rendered server-side by `apps/api`'s `CertificateController`
-(`certificate/certificate.controller.ts`) with Puppeteer + Handlebars, the same rendering shape as
-[`PresentationSlide`](api.md#admin-presentation-preview) (content-hash cache keyed by template + participant fields
-+ an assets fingerprint; a cache hit skips re-rendering). The page has four sections:
+The **Certificates** page (`apps/admin/src/components/certificates/`) produces per-participant certificates — one
+per project+user pair, not per project. `apps/api`'s `CertificateController` (`certificate/certificate.controller.ts`)
+builds them as a **print page** (Handlebars, assets inlined); the staff member's own browser turns that into a PDF
+with **Print → Save as PDF**. There is no server-side PDF rendering any more (see
+[api.md](api.md#rendering-without-a-server-side-browser)). The page has four sections:
 
 1. **Template** — one shared HTML body per language (`nl`/`fr`/`en`, `CertificateTemplate.bodyHtml`), edited in a
    textarea and saved via `api.recordAction`/`resourceAction` against the `CertificateTemplates` resource (there is
@@ -151,17 +151,29 @@ one PDF per project+user pair, not per project — rendered server-side by `apps
    `{{lookup assets 'logo.png'}}`.
 2. **Assets** — logos/seals/signatures, uploaded/listed/deleted via the same multipart pattern as Floorplans and
    Presentation assets (`GET`/`POST /admin/certificates/assets`, `DELETE /admin/certificates/assets/:filename`; see
-   [File uploads](#file-uploads) below). Puppeteer never touches the filesystem for these — the service inlines
-   each asset as a `data:` URI before rendering.
+   [File uploads](#file-uploads) below). The service inlines each asset as a `data:` URI, so the print page is
+   fully self-contained.
 3. **Per-project text review** — one editable `Certificate.text` row per project, seeded from that project's
    `Award.text` the first time a project is loaded (`sync-from-awards`, safe to call repeatedly — it never
    overwrites an existing row). Staff can hand-edit a project's text (flagged `isManual` once it diverges from the
    award text) or **Reset** it back to the award text.
-4. **Per-participant preview + download** — a status table (one row per project participant) showing whether that
-   participant's language has a template and whether their cached PDF is up to date, a **Preview** button
-   (`POST /admin/certificates/preview`, renders with the *currently edited, unsaved* template/text — never written
-   to the render cache) and a direct download link to `GET /admin/certificates/:projectId/:userId/pdf` (the cached,
-   saved version — regenerated on that request only if the content hash is stale).
+4. **Per-participant preview + print** — a table (one row per project participant) showing whether that
+   participant's language has a template, a **Preview** button (`POST /admin/certificates/preview` → `{ html }`,
+   built from the saved template and text, shown scaled in a sandboxed iframe) and a **Print** link to
+   `GET /admin/certificates/:projectId/:userId/print`. Above the table, **Print all** / **Print selection** opens
+   `GET /admin/certificates/print`, optionally filtered by **project** and/or **language** (`?projectId=&language=`):
+   one document with a page per certificate (sorted by project, owner first, then name), so a single
+   "Save as PDF" produces the PDF for a whole project, a language or the entire event. Participants whose language
+   has no template are left out.
+
+   Print links open straight on the API (`printBaseUrl` = `API_BASE_URL/admin/certificates`, handed to the page by
+   its handler — the browser sends the same admin cookie the handlers forward). The print page sets
+   `@page { size: A4 landscape; margin: 0 }` and `print-color-adjust: exact` (Puppeteer's old
+   `format: 'A4', landscape: true, printBackground: true`), makes each certificate a fixed 297×210mm box that clips
+   overflow so it can't spill onto a second sheet, and shows a short on-screen hint (hidden when printing).
+   **Staff checklist for Save as PDF:** Chrome or Edge, paper A4 landscape, margins *None*, scale 100%,
+   *Background graphics* on. The page's title is the PDF's default file name (`Certificate - <name> - <project>`
+   or `Certificates - <event>`). It runs no scripts (strict CSP), so it never opens the print dialog by itself.
 
 ### File uploads
 
@@ -176,6 +188,8 @@ This two-hop shape (browser → AdminJS page action, parsed once by formidable �
 ## Out of scope / unknowns
 
 - HTML/PDF export for translators (deferred)
+- Certificate templates that load images or fonts from plain `http:` URLs: the print page's CSP allows only
+  `data:` and `https:` — upload them as certificate assets instead
 - Full custom AdminJS action catalog beyond the pages above
 - How judge voting dashboard integrates with live voting app
 

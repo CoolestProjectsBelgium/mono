@@ -17,8 +17,12 @@ import type {
   PresentationSlideConfig,
   ProjectOption,
 } from './handler.js';
+import { ScaledHtmlFrame } from '../shared/ScaledHtmlFrame.js';
 
 const api = new ApiClient();
+/** Slides are authored on (and the admin is sent) the canonical 1920x1080 canvas. */
+const SLIDE_WIDTH = 1920;
+const SLIDE_HEIGHT = 1080;
 const DEFAULT_SLIDE_SECONDS = 5;
 const PRESENTATION_SLIDE_RESOURCE_ID = 'PresentationSlide';
 
@@ -42,8 +46,10 @@ const Presentation: React.FC = () => {
     value: string;
     label: string;
   } | null>(null);
-  const [previewImageBase64, setPreviewImageBase64] = useState<string | null>(
-    null,
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  /** Slide HTML by `key:hash`, so playback does not refetch unchanged slides. */
+  const [slideHtmlCache, setSlideHtmlCache] = useState<Record<string, string>>(
+    {},
   );
   const [busy, setBusy] = useState(false);
 
@@ -86,6 +92,48 @@ const Presentation: React.FC = () => {
       ? currentSlide.time
       : DEFAULT_SLIDE_SECONDS;
 
+  const currentCacheKey = currentSlide
+    ? `${currentSlide.key}:${currentSlide.hash}`
+    : null;
+  const currentSlideHtml = currentCacheKey
+    ? slideHtmlCache[currentCacheKey]
+    : undefined;
+
+  useEffect(() => {
+    if (!currentSlide || !currentCacheKey || currentSlideHtml !== undefined) {
+      return undefined;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await api.getPage({
+          pageName: 'Presentation',
+          method: 'post',
+          data: { action: 'slide-html', key: currentSlide.key },
+        });
+        const { slideHtml } = response.data as PresentationPageData;
+        if (!cancelled && slideHtml) {
+          setSlideHtmlCache((cache) => ({
+            ...cache,
+            [`${slideHtml.key}:${slideHtml.hash}`]: slideHtml.html,
+            // Also under the hash the list reported, in case the slide
+            // changed in between: shows the newer content instead of
+            // refetching forever.
+            [currentCacheKey]: slideHtml.html,
+          }));
+        }
+      } catch (err) {
+        console.error(`Failed to load slide ${currentSlide.key}:`, err);
+        if (!cancelled) {
+          setError(`Unable to render slide ${currentSlide.key}.`);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentSlide, currentCacheKey, currentSlideHtml]);
+
   useEffect(() => {
     if (!playing || slides.length < 2) {
       return undefined;
@@ -115,7 +163,7 @@ const Presentation: React.FC = () => {
   ) => {
     setSelectedConfig(option);
     setSelectedProjectId(null);
-    setPreviewImageBase64(null);
+    setPreviewHtml(null);
     setProjectOptions([]);
     setError(null);
 
@@ -169,7 +217,7 @@ const Presentation: React.FC = () => {
         },
       });
       const data = response.data as PresentationPageData;
-      setPreviewImageBase64(data.previewImageBase64 ?? null);
+      setPreviewHtml(data.previewHtml ?? null);
     } catch (err) {
       console.error('Failed to render the slide preview:', err);
       setError('Unable to render this slide. Check the template for errors.');
@@ -196,7 +244,7 @@ const Presentation: React.FC = () => {
         data: { body: draftBody },
       });
       setSuccess('Template saved.');
-      setPreviewImageBase64(null);
+      setPreviewHtml(null);
       await loadPage();
     } catch (err) {
       console.error('Failed to save the slide template:', err);
@@ -265,14 +313,18 @@ const Presentation: React.FC = () => {
               }}
               mb="md"
             >
-              {currentSlide && (
-                <img
-                  key={currentSlide.key}
-                  src={currentSlide.imageUrl}
-                  alt={currentSlide.key}
-                  style={{ maxWidth: '100%', maxHeight: '100%' }}
-                />
-              )}
+              {currentSlide &&
+                (currentSlideHtml !== undefined ? (
+                  <ScaledHtmlFrame
+                    key={currentCacheKey}
+                    html={currentSlideHtml}
+                    width={SLIDE_WIDTH}
+                    height={SLIDE_HEIGHT}
+                    title={currentSlide.key}
+                  />
+                ) : (
+                  <Text color="white">Rendering {currentSlide.key}...</Text>
+                ))}
             </Box>
             <Box
               flex
@@ -359,20 +411,19 @@ const Presentation: React.FC = () => {
               </Button>
             </Box>
 
-            {previewImageBase64 && (
+            {previewHtml && (
               <Box>
                 <Text fontWeight="bold" mb="sm">
                   Preview (not saved yet)
                 </Text>
-                <img
-                  src={`data:image/png;base64,${previewImageBase64}`}
-                  alt="Slide preview"
-                  style={{
-                    width: '100%',
-                    maxWidth: '960px',
-                    border: '1px solid #ddd',
-                  }}
-                />
+                <Box style={{ maxWidth: '960px', border: '1px solid #ddd' }}>
+                  <ScaledHtmlFrame
+                    html={previewHtml}
+                    width={SLIDE_WIDTH}
+                    height={SLIDE_HEIGHT}
+                    title="Slide preview"
+                  />
+                </Box>
               </Box>
             )}
           </>

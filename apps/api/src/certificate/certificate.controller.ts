@@ -5,16 +5,23 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
+  Query,
   Req,
   Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express/multer';
-import { ApiCookieAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiProduces,
+  ApiQuery,
+  ApiSecurity,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { MandatoryAdminCookieGuard } from '../auth/mandatory-admin-cookie.guard';
 import { MulterFile } from '../file-upload/multer-file.type';
@@ -25,6 +32,7 @@ import {
   PreviewCertificateDraftResponseDto,
 } from '../dto/certificate.dto';
 import { CertificateService } from './certificate.service';
+import { sendStandaloneHtml } from '../render/standalone-html';
 
 interface AdminRequestUser {
   adminUser?: {
@@ -53,33 +61,53 @@ export class CertificateController {
     @Req() req: { user?: AdminRequestUser },
     @Body() body: PreviewCertificateDraftDto,
   ): Promise<PreviewCertificateDraftResponseDto> {
-    const pdf = await this.certificateService.previewCertificateDraft(
+    const html = await this.certificateService.previewCertificateDraft(
       this.getEventId(req),
       body,
     );
-    return { pdfBase64: pdf.toString('base64') };
+    return { html };
   }
 
-  @Get('admin/certificates/:projectId/:userId/pdf')
+  /**
+   * Printable page with every matching certificate (one A4-landscape page
+   * each); the browser's "Save as PDF" produces the PDF. No query = the whole
+   * event.
+   */
+  @Get('admin/certificates/print')
   @UseGuards(MandatoryAdminCookieGuard)
-  async getPdf(
+  @ApiProduces('text/html')
+  @ApiQuery({ name: 'projectId', required: false, type: Number })
+  @ApiQuery({ name: 'language', required: false, type: String })
+  async printCertificates(
     @Req() req: { user?: AdminRequestUser },
-    @Param('projectId') projectId: string,
-    @Param('userId') userId: string,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<StreamableFile> {
-    const { file, hash, generatedAt } =
-      await this.certificateService.getCertificatePdf(
-        this.getEventId(req),
-        Number(projectId),
-        Number(userId),
-      );
+    @Res() res: Response,
+    @Query('projectId') projectId?: string,
+    @Query('language') language?: string,
+  ): Promise<void> {
+    const html = await this.certificateService.getCertificatePrintHtml(
+      this.getEventId(req),
+      {
+        projectId: parseOptionalId(projectId, 'projectId'),
+        language: language?.trim() || undefined,
+      },
+    );
+    sendStandaloneHtml(res, html);
+  }
 
-    res.setHeader('ETag', `"${hash}"`);
-    res.setHeader('Last-Modified', generatedAt.toUTCString());
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Content-Disposition', 'inline; filename="certificate.pdf"');
-    return file;
+  @Get('admin/certificates/:projectId/:userId/print')
+  @UseGuards(MandatoryAdminCookieGuard)
+  @ApiProduces('text/html')
+  async printCertificate(
+    @Req() req: { user?: AdminRequestUser },
+    @Param('projectId', ParseIntPipe) projectId: number,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const html = await this.certificateService.getCertificatePrintHtml(
+      this.getEventId(req),
+      { projectId, userId },
+    );
+    sendStandaloneHtml(res, html);
   }
 
   @Get('admin/certificates/assets')
@@ -124,4 +152,18 @@ export class CertificateController {
     }
     return eventId;
   }
+}
+
+function parseOptionalId(
+  value: string | undefined,
+  name: string,
+): number | undefined {
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new BadRequestException(`${name} must be a positive integer`);
+  }
+  return id;
 }

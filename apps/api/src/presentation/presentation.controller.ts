@@ -9,7 +9,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { PresentationService } from './presentation.service';
 import { PresentationAuthGuard } from '../auth/presentation-auth.guard';
@@ -20,6 +20,7 @@ import {
   SlideListResponseDto,
 } from '../dto/slide.dto';
 import { DEFAULT_PRESENTATION_RESOLUTION_KEY } from './presentation-resolutions';
+import { sendStandaloneHtml } from '../render/standalone-html';
 
 @Controller('presentation')
 @ApiTags('presentation')
@@ -57,36 +58,37 @@ export class PresentationController {
     };
   }
 
-  @Get(':key')
-  async getSlideImage(
+  /**
+   * The slide as a self-contained HTML document laid out for `resolution`.
+   * `sync-deck.sh` downloads it and renders the PNG on the device itself
+   * (headless Chromium), so the API never runs a browser. Answers 304 when
+   * the caller already has this hash.
+   */
+  @Get(':key/html')
+  @ApiProduces('text/html')
+  async getSlideHtml(
     @Info() info: InfoDto,
     @Param('key') key: string,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Res() res: Response,
     @Query('resolution') resolution?: string,
-  ) {
-    const { file, hash, generatedAt } =
-      await this.presentationService.getSlideImage(
-        info.currentEvent,
-        key,
-        resolution,
-      );
+  ): Promise<void> {
+    const { html, hash } = await this.presentationService.getSlideHtml(
+      info.currentEvent,
+      key,
+      resolution,
+    );
 
     const etag = `"${hash}"`;
+    res.setHeader('ETag', etag);
     if (req.headers['if-none-match'] === etag) {
-      res.status(304);
+      res.status(304).end();
       return;
     }
-
-    res.setHeader('ETag', etag);
-    res.setHeader('Last-Modified', generatedAt.toUTCString());
-    res.setHeader('Cache-Control', 'no-cache');
-    return file;
+    sendStandaloneHtml(res, html, 'no-cache');
   }
 
-  // Deliberately not left to Express's auto-derived HEAD-from-GET: that would
-  // run the full render-if-stale path just to answer a HEAD request. This
-  // calls the hash-only lookup instead, so a HEAD never triggers Puppeteer.
+  // Hash-only lookup: lets a device check one slide without downloading it.
   @Head(':key')
   async getSlideMeta(
     @Info() info: InfoDto,
@@ -94,16 +96,13 @@ export class PresentationController {
     @Res({ passthrough: true }) res: Response,
     @Query('resolution') resolution?: string,
   ) {
-    const { hash, generatedAt } = await this.presentationService.getSlideMeta(
+    const { hash } = await this.presentationService.getSlideMeta(
       info.currentEvent,
       key,
       resolution,
     );
 
     res.setHeader('ETag', `"${hash}"`);
-    if (generatedAt) {
-      res.setHeader('Last-Modified', generatedAt.toUTCString());
-    }
     res.setHeader('Cache-Control', 'no-cache');
   }
 }

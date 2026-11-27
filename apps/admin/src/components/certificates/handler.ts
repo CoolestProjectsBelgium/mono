@@ -56,6 +56,17 @@ export interface CertificatesPageData {
   languages: readonly string[];
   projects: CertificateProjectRecord[];
   templates: CertificateTemplateRecord[];
+  /**
+   * The API's certificate print route (`<API_BASE_URL>/admin/certificates`).
+   * Print pages are opened straight from the API in a new tab — the browser
+   * sends the same admin cookie the page handlers forward — and printed to
+   * PDF there.
+   */
+  printBaseUrl: string;
+}
+
+function certificatePrintBaseUrl(): string {
+  return `${process.env.API_BASE_URL!.replace(/\/$/, '')}/admin/certificates`;
 }
 
 function assertEventId(eventId: number | undefined): asserts eventId is number {
@@ -144,6 +155,7 @@ export const Handler = async (
         languages: SUPPORTED_LANGUAGES,
         projects: await loadProjectRecords(eventId),
         templates: await loadTemplates(eventId),
+        printBaseUrl: certificatePrintBaseUrl(),
       };
     }
 
@@ -160,6 +172,7 @@ export const Handler = async (
         languages: SUPPORTED_LANGUAGES,
         projects: await loadProjectRecords(eventId),
         templates: await loadTemplates(eventId),
+        printBaseUrl: certificatePrintBaseUrl(),
       };
     }
 
@@ -221,5 +234,6 @@ export const Handler = async (
     languages: SUPPORTED_LANGUAGES,
     projects: await loadProjectRecords(eventId),
     templates: await loadTemplates(eventId),
+    printBaseUrl: certificatePrintBaseUrl(),
   };
 };

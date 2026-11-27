@@ -36,7 +36,7 @@ import {
 } from '../presentation/presentation-path';
 import {
   PresentationService,
-  SlideImageResult,
+  SlideHtmlResult,
   SlideListResult,
 } from '../presentation/presentation.service';
 import { PreviewPresentationSlideDraftDto } from '../dto/presentation-preview.dto';
@@ -53,9 +53,10 @@ function slugifyFilename(originalName: string): string {
 
 /**
  * Admin image uploads (slide backgrounds, presentation assets) end up as a
- * `data:` URI inlined into HTML that Puppeteer/Chromium renders — the
- * extension just needs to match what Chromium can decode, not feh (the
- * Pi only ever sees the resulting rendered PNG, never these source files).
+ * `data:` URI inlined into slide HTML that a browser renders (headless
+ * Chromium on the Pi, or the admin preview) — the extension just needs to
+ * match what a browser can decode, not feh (the Pi's display client only
+ * ever sees the PNG rendered from that HTML, never these source files).
  * Keyed by mimetype rather than trusting the client-supplied filename, so
  * the saved extension and actual content can never disagree.
  */
@@ -243,7 +244,7 @@ export class AdminService {
   /**
    * Static art for a `dataSource: 'none'` presentation slide (e.g. a sponsor
    * backdrop) — a plain file under `UPLOAD_ROOT/presentations/<eventId>/`,
-   * same as the rendered slide PNGs; no `Attachment` row. No size limit —
+   * no `Attachment` row. No size limit —
    * gated by admin/super_admin auth (`MandatoryAdminCookieGuard`), not by
    * content restrictions the way the participant-facing attachment upload is.
    */
@@ -439,11 +440,12 @@ export class AdminService {
     return this.presentationService.listSlides(eventId);
   }
 
-  async getPresentationSlideImage(
+  /** Canonical-resolution HTML for the admin carousel (scaled to fit there). */
+  async getPresentationSlideHtml(
     eventId: number,
     key: string,
-  ): Promise<SlideImageResult> {
-    return this.presentationService.getSlideImage(eventId, key);
+  ): Promise<SlideHtmlResult> {
+    return this.presentationService.getSlideHtml(eventId, key);
   }
 
   async listPresentationPreviewProjects(
@@ -455,11 +457,11 @@ export class AdminService {
   async previewPresentationSlideDraft(
     eventId: number,
     body: PreviewPresentationSlideDraftDto,
-  ): Promise<{ imageBase64: string }> {
-    const buffer = await this.presentationService.previewSlideDraft(
+  ): Promise<{ html: string }> {
+    const html = await this.presentationService.previewSlideDraft(
       eventId,
       body,
     );
-    return { imageBase64: buffer.toString('base64') };
+    return { html };
   }
 }

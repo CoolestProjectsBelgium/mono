@@ -56,7 +56,6 @@ Most domain models extend `BaseEventModel` (adds `eventId` FK to `Event`). `Even
 | `Affiliation` | `BaseEventModel` | CoderDojo catalog (`name` without the `Dojo` prefix); served as `GET /dojos` |
 | `Log` | `Model` | AdminJS audit trail (`@adminjs/logger`): action, resource, account, record, JSON `difference` |
 | `PresentationSlide` | `BaseEventModel` | Admin-authored slide config (Handlebars `body`, `dataSource`/`cardinality`, `order`, `time`) |
-| `PresentationRender` | `BaseEventModel` | Render-cache index for the slide deck: one row per rendered `(slideKey, resolution)` pair (`contentHash`, `imagePath`, `generatedAt`) |
 | `PresentationCheckin` | — | Last-seen heartbeat per presentation device, keyed by `(accountId, ipAddress)`; upserted by `POST /presentation/heartbeat` |
 
 Exports are listed in `packages/database/src/index.ts`.
@@ -84,6 +83,7 @@ Exports are listed in `packages/database/src/index.ts`.
 | Change | Developer edits | Applied on |
 |--------|-----------------|------------|
 | Table/column | `packages/database/src/models/*.ts` | API boot when `DB_SYNC_ALTER=true` (Level27 test + prod) or `DB_SYNCHRONIZE=true` (Dev Container) |
+| Drop a table / delete its files | Remove the model, then add an idempotent `build_tools/db-migrations/*.cjs` (see [build-tools.md](../build-tools.md)) | `node apply-views.cjs` during **api** deploy (before restart) |
 | SQL view | `apps/admin/src/components/admin/SQL-data/*` + AdminJS column defs in `apps/admin/src/index.ts` | `node apply-views.cjs` during **api** deploy (before restart) |
 
 Level27 uses `NODE_ENV=production`; schema flags are explicit (`DB_SYNC_ALTER`, `DB_SYNCHRONIZE`), not tied to `NODE_ENV`.

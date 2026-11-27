@@ -4,7 +4,6 @@ import {
   Account,
   Award,
   Certificate,
-  CertificateRender,
   CertificateTemplate,
   EmailLog,
   EmailTemplate,
@@ -14,7 +13,6 @@ import {
   Message,
   Municipality,
   PresentationCheckin,
-  PresentationRender,
   PresentationSlide,
   Project,
   Question,
@@ -93,10 +91,6 @@ export class EventCommand {
     private readonly certificateModel: typeof Certificate,
     @InjectModel(CertificateTemplate)
     private readonly certificateTemplateModel: typeof CertificateTemplate,
-    @InjectModel(CertificateRender)
-    private readonly certificateRenderModel: typeof CertificateRender,
-    @InjectModel(PresentationRender)
-    private readonly presentationRenderModel: typeof PresentationRender,
     @InjectModel(PresentationCheckin)
     private readonly presentationCheckinModel: typeof PresentationCheckin,
     @InjectModel(Award)
@@ -139,8 +133,6 @@ export class EventCommand {
       this.presentationSlideModel,
       this.certificateModel,
       this.certificateTemplateModel,
-      this.certificateRenderModel,
-      this.presentationRenderModel,
       this.presentationCheckinModel,
       this.awardModel,
       this.messageModel,

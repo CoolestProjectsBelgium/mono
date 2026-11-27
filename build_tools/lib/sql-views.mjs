@@ -25,8 +25,26 @@ export function listSqlViewFiles(sourceDir) {
     .sort();
 }
 
+/** Deploy-time migrations run by `apply-views.cjs` before the views. */
+export function dbMigrationsSourceDir() {
+  return path.join(BUILD_TOOLS_ROOT, 'db-migrations');
+}
+
+/** @returns {string[]} */
+export function listDbMigrationFiles() {
+  const dir = dbMigrationsSourceDir();
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.cjs'))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /**
- * Copy admin SQL view files into the api deploy artifact.
+ * Copy admin SQL view files and the db-migrations into the api deploy artifact.
  *
  * @param {{ repoRoot?: string, stageDir: string }} input
  */
@@ -38,6 +56,12 @@ export function stageSqlViews(input) {
 
   for (const name of files) {
     fs.copyFileSync(path.join(sourceDir, name), path.join(viewsDir, name));
+  }
+
+  const migrationsDir = path.join(input.stageDir, 'db-migrations');
+  fs.mkdirSync(migrationsDir, { recursive: true });
+  for (const name of listDbMigrationFiles()) {
+    fs.copyFileSync(path.join(dbMigrationsSourceDir(), name), path.join(migrationsDir, name));
   }
 
   const scriptSrc = path.join(BUILD_TOOLS_ROOT, 'scripts', 'apply-views.cjs');

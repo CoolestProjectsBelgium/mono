@@ -19,11 +19,6 @@ function makeFile(overrides: Partial<MulterFile> = {}): MulterFile {
   };
 }
 
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: vi.fn() },
-}));
-
 vi.mock('node:fs/promises', () => ({
   mkdir: vi.fn(),
   readdir: vi.fn(),
@@ -49,7 +44,7 @@ describe('AdminService floorplans', () => {
   const presentationSlideModel = { findOne: vi.fn() };
   const presentationService = {
     listSlides: vi.fn(),
-    getSlideImage: vi.fn(),
+    getSlideHtml: vi.fn(),
     listVisibleProjectOptions: vi.fn(),
     previewSlideDraft: vi.fn(),
   };
@@ -554,14 +549,14 @@ describe('AdminService floorplans', () => {
       expect(presentationService.listSlides).toHaveBeenCalledWith(1);
     });
 
-    it('delegates getPresentationSlideImage to PresentationService.getSlideImage', async () => {
-      const result = { file: {}, hash: 'abc', generatedAt: new Date() };
-      presentationService.getSlideImage.mockResolvedValue(result);
+    it('delegates getPresentationSlideHtml to PresentationService.getSlideHtml', async () => {
+      const result = { html: '<html>slide</html>', hash: 'abc' };
+      presentationService.getSlideHtml.mockResolvedValue(result);
 
       await expect(
-        service.getPresentationSlideImage(1, 'slide-1'),
+        service.getPresentationSlideHtml(1, 'slide-1'),
       ).resolves.toBe(result);
-      expect(presentationService.getSlideImage).toHaveBeenCalledWith(
+      expect(presentationService.getSlideHtml).toHaveBeenCalledWith(
         1,
         'slide-1',
       );
@@ -579,9 +574,9 @@ describe('AdminService floorplans', () => {
       ).toHaveBeenCalledWith(1);
     });
 
-    it('base64-encodes the rendered draft buffer', async () => {
+    it('returns the draft slide HTML', async () => {
       presentationService.previewSlideDraft.mockResolvedValue(
-        Buffer.from('fake-png'),
+        '<html>draft</html>',
       );
 
       const result = await service.previewPresentationSlideDraft(1, {
@@ -593,9 +588,7 @@ describe('AdminService floorplans', () => {
         slideId: 5,
         body: '<h1>x</h1>',
       });
-      expect(result).toEqual({
-        imageBase64: Buffer.from('fake-png').toString('base64'),
-      });
+      expect(result).toEqual({ html: '<html>draft</html>' });
     });
   });
 });

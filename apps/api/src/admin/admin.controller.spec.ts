@@ -4,11 +4,6 @@ import { AuthGuard } from '@nestjs/passport';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: vi.fn() },
-}));
-
 describe('AdminController', () => {
   let controller: AdminController;
   const adminService = {
@@ -23,7 +18,7 @@ describe('AdminController', () => {
     deletePresentationAsset: vi.fn(),
     listPresentationSlides: vi.fn(),
     listPresentationPreviewProjects: vi.fn(),
-    getPresentationSlideImage: vi.fn(),
+    getPresentationSlideHtml: vi.fn(),
     previewPresentationSlideDraft: vi.fn(),
   };
 
@@ -235,38 +230,26 @@ describe('AdminController', () => {
     expect(response).toEqual(options);
   });
 
-  it('streams a presentation slide preview image with cache headers', async () => {
-    const generatedAt = new Date('2026-01-01T00:00:00.000Z');
-    const file = { fake: 'streamable-file' };
-    adminService.getPresentationSlideImage.mockResolvedValue({
-      file,
-      hash: 'abc123',
-      generatedAt,
-    });
-    const res = { setHeader: vi.fn() };
+  it('returns a presentation slide preview as HTML', async () => {
+    const slide = { html: '<html>slide</html>', hash: 'abc123' };
+    adminService.getPresentationSlideHtml.mockResolvedValue(slide);
 
-    const result = await controller.getPresentationSlideImage(
+    const result = await controller.getPresentationSlideHtml(
       { user: { adminUser: { eventId: 6 } } },
       'slide-1',
-      res as never,
     );
 
-    expect(adminService.getPresentationSlideImage).toHaveBeenCalledWith(
+    expect(adminService.getPresentationSlideHtml).toHaveBeenCalledWith(
       6,
       'slide-1',
     );
-    expect(res.setHeader).toHaveBeenCalledWith('ETag', '"abc123"');
-    expect(res.setHeader).toHaveBeenCalledWith(
-      'Last-Modified',
-      generatedAt.toUTCString(),
-    );
-    expect(result).toBe(file);
+    expect(result).toBe(slide);
   });
 
   it('renders an unsaved presentation slide draft', async () => {
     const body = { slideId: 5, body: '<h1>x</h1>' };
     adminService.previewPresentationSlideDraft.mockResolvedValue({
-      imageBase64: 'ZmFrZQ==',
+      html: '<html>draft</html>',
     });
 
     const result = await controller.previewPresentationSlideDraft(
@@ -278,6 +261,6 @@ describe('AdminController', () => {
       6,
       body,
     );
-    expect(result).toEqual({ imageBase64: 'ZmFrZQ==' });
+    expect(result).toEqual({ html: '<html>draft</html>' });
   });
 });

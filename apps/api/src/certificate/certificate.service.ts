@@ -2,13 +2,11 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  StreamableFile,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import {
   Award,
   Certificate,
-  CertificateRender,
   CertificateTemplate,
   Event,
   Project,
@@ -18,8 +16,6 @@ import {
 } from '@coolestprojects/database';
 import { Op } from 'sequelize';
 import * as Handlebars from 'handlebars';
-import puppeteer from 'puppeteer';
-import { createHash } from 'node:crypto';
 import {
   mkdir,
   readdir,
@@ -36,15 +32,14 @@ import {
 } from '../dto/certificate.dto';
 import {
   getCertificateAssetsDir,
-  getCertificateDir,
   resolveCertificateAssetFilePath,
   sanitizeCertificateAssetFilename,
 } from './certificate-path';
 
 /**
  * Admin logo/seal/signature uploads end up as a `data:` URI inlined into
- * HTML that Puppeteer renders — the extension just needs to match what
- * Chromium can decode. Keyed by mimetype rather than trusting the
+ * the certificate print page — the extension just needs to match what a
+ * browser can decode. Keyed by mimetype rather than trusting the
  * client-supplied filename, so the saved extension and actual content can
  * never disagree. Mirrors the identical map in `admin.service.ts` for
  * presentation assets.
@@ -82,6 +77,120 @@ interface ParticipantRecord {
   awardCategoryName: string | null;
 }
 
+export interface CertificatePrintFilter {
+  projectId?: number;
+  userId?: number;
+  language?: string;
+}
+
+/** Project by project, owner first, then by name — the order staff hand them out in. */
+function compareParticipants(
+  left: ParticipantRecord,
+  right: ParticipantRecord,
+): number {
+  return (
+    left.projectName.localeCompare(right.projectName) ||
+    left.projectId - right.projectId ||
+    Number(right.isOwner) - Number(left.isOwner) ||
+    left.lastname.localeCompare(right.lastname) ||
+    left.firstname.localeCompare(right.firstname)
+  );
+}
+
+/** Also the browser's default file name for "Save as PDF". */
+function certificateTitle(participant: ParticipantRecord): string {
+  const name = `${participant.firstname} ${participant.lastname}`.trim();
+  return `Certificate - ${name} - ${participant.projectName}`;
+}
+
+/**
+ * Wraps rendered certificate bodies in a print document: one A4-landscape
+ * page each, margin 0 — the page setup server-side Chrome used
+ * (`format: 'A4', landscape: true, printBackground: true`). Each page is a
+ * fixed 297x210mm box that clips overflow, so a long text can never spill a
+ * certificate onto a second sheet. On screen the pages are laid out like
+ * sheets, with a short hint that is hidden when printing.
+ */
+export function buildCertificateDocument(
+  title: string,
+  pages: string[],
+  options: { printHint: boolean },
+): string {
+  const hint = options.printHint
+    ? `<p class="print-hint">${pages.length} certificate${pages.length === 1 ? '' : 's'}.
+Print with your browser (Ctrl+P / &#8984;P) and choose <strong>Save as PDF</strong>:
+paper <strong>A4 landscape</strong>, margins <strong>none</strong>, scale <strong>100%</strong>,
+<strong>background graphics</strong> on. Chrome or Edge give the most faithful result.</p>
+`
+    : '';
+  const body = pages
+    .map((page) => `<section class="certificate-page">${page}</section>`)
+    .join('\n');
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${Handlebars.escapeExpression(title)}</title>
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: Arial, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .certificate-page {
+    position: relative;
+    box-sizing: border-box;
+    width: 297mm;
+    height: 210mm;
+    overflow: hidden;
+    break-after: page;
+    page-break-after: always;
+  }
+  .certificate-page:last-of-type {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  @media screen {
+    body {
+      background: #e5e7eb;
+      padding: 16px 0;
+    }
+    .certificate-page {
+      margin: 0 auto 16px;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+    .print-hint {
+      max-width: 297mm;
+      margin: 0 auto 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #1f2937;
+    }
+  }
+  @media print {
+    .print-hint {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+${hint}${body}
+</body>
+</html>`;
+}
+
 @Injectable()
 export class CertificateService {
   constructor(
@@ -97,8 +206,6 @@ export class CertificateService {
     private readonly certificateModel: typeof Certificate,
     @InjectModel(CertificateTemplate)
     private readonly certificateTemplateModel: typeof CertificateTemplate,
-    @InjectModel(CertificateRender)
-    private readonly certificateRenderModel: typeof CertificateRender,
     @InjectModel(Award)
     private readonly awardModel: typeof Award,
   ) {}
@@ -108,57 +215,25 @@ export class CertificateService {
   ): Promise<ParticipantCertificateStatusDto[]> {
     const participants = await this.loadParticipants(eventId);
     const templatesByLanguage = await this.loadTemplatesByLanguage(eventId);
-    const assetsFingerprint = await this.loadAssetsFingerprint(eventId);
 
-    const renders = await this.certificateRenderModel.findAll({
-      where: { eventId },
-    });
-    const renderByKey = new Map(
-      renders.map((render) => [
-        this.participantKey(render.projectId, render.userId),
-        render,
-      ]),
-    );
-
-    return participants.map((participant) => {
-      const template = templatesByLanguage.get(participant.language);
-      let upToDate = false;
-      let generatedAt: string | null = null;
-
-      if (template) {
-        const hash = this.hashCertificate(
-          template.bodyHtml,
-          participant,
-          assetsFingerprint,
-        );
-        const render = renderByKey.get(
-          this.participantKey(participant.projectId, participant.userId),
-        );
-        upToDate = Boolean(render && render.contentHash === hash);
-        generatedAt = upToDate ? render!.generatedAt.toISOString() : null;
-      }
-
-      return {
-        userId: participant.userId,
-        projectId: participant.projectId,
-        userName: `${participant.firstname} ${participant.lastname}`.trim(),
-        projectName: participant.projectName,
-        isOwner: participant.isOwner,
-        language: participant.language,
-        certificateText: participant.certificateText,
-        awardWon: participant.awardWon,
-        awardCategoryName: participant.awardCategoryName,
-        hasTemplate: Boolean(template),
-        upToDate,
-        generatedAt,
-      };
-    });
+    return participants.map((participant) => ({
+      userId: participant.userId,
+      projectId: participant.projectId,
+      userName: `${participant.firstname} ${participant.lastname}`.trim(),
+      projectName: participant.projectName,
+      isOwner: participant.isOwner,
+      language: participant.language,
+      certificateText: participant.certificateText,
+      awardWon: participant.awardWon,
+      awardCategoryName: participant.awardCategoryName,
+      hasTemplate: templatesByLanguage.has(participant.language),
+    }));
   }
 
   /**
    * Renders a certificate with caller-supplied `bodyHtml`/`text` instead of
-   * the saved ones — for the admin quick-edit preview. Never writes to
-   * `CertificateRender` or disk: this is a throwaway render.
+   * the saved ones — for the admin quick-edit preview. Returns the same
+   * document the print page would, so the preview matches the printout.
    */
   async previewCertificateDraft(
     eventId: number,
@@ -168,7 +243,7 @@ export class CertificateService {
       bodyHtml: string;
       text: string;
     },
-  ): Promise<Buffer> {
+  ): Promise<string> {
     const event = await this.loadEvent(eventId);
     const participant = await this.findParticipant(
       eventId,
@@ -181,65 +256,62 @@ export class CertificateService {
       { ...participant, certificateText: input.text },
       assets,
     );
-    const html = this.compileCertificateHtml(input.bodyHtml, context);
-    return this.renderPdf(html);
+    return buildCertificateDocument(
+      certificateTitle(participant),
+      [this.renderCertificateBody(input.bodyHtml, context)],
+      { printHint: false },
+    );
   }
 
-  async getCertificatePdf(
+  /**
+   * One printable HTML document holding a page per certificate: the browser's
+   * "Print → Save as PDF" turns it into the PDF that server-side Chrome used to
+   * produce. With no filter it covers every participant of the event; each
+   * filter narrows it (a single participant is `projectId` + `userId`).
+   * Participants whose language has no template are left out.
+   */
+  async getCertificatePrintHtml(
     eventId: number,
-    projectId: number,
-    userId: number,
-  ): Promise<{ file: StreamableFile; hash: string; generatedAt: Date }> {
+    filter: CertificatePrintFilter = {},
+  ): Promise<string> {
     const event = await this.loadEvent(eventId);
-    const participant = await this.findParticipant(eventId, projectId, userId);
-    const template = await this.loadTemplate(eventId, participant.language);
-    if (!template) {
+    const templatesByLanguage = await this.loadTemplatesByLanguage(eventId);
+    const participants = (await this.loadParticipants(eventId))
+      .filter(
+        (participant) =>
+          (filter.projectId === undefined ||
+            participant.projectId === filter.projectId) &&
+          (filter.userId === undefined ||
+            participant.userId === filter.userId) &&
+          (filter.language === undefined ||
+            participant.language === filter.language),
+      )
+      .sort(compareParticipants);
+
+    const printable = participants.filter((participant) =>
+      templatesByLanguage.has(participant.language),
+    );
+    if (printable.length === 0) {
       throw new NotFoundException(
-        `No certificate template for language "${participant.language}"`,
+        participants.length === 0
+          ? 'No participants match this selection'
+          : "No certificate template for the selected participants' language",
       );
     }
 
-    const assetsFingerprint = await this.loadAssetsFingerprint(eventId);
-    const hash = this.hashCertificate(
-      template.bodyHtml,
-      participant,
-      assetsFingerprint,
+    const assets = await this.loadAssetsContext(eventId);
+    const pages = printable.map((participant) =>
+      this.renderCertificateBody(
+        templatesByLanguage.get(participant.language)!.bodyHtml,
+        this.buildCertificateContext(event, participant, assets),
+      ),
     );
 
-    let render = await this.certificateRenderModel.findOne({
-      where: { eventId, projectId, userId },
-    });
-
-    if (!render || render.contentHash !== hash) {
-      const filePath = await this.renderCertificate(
-        eventId,
-        event,
-        template,
-        participant,
-      );
-      const generatedAt = new Date();
-      if (render) {
-        await render.update({ contentHash: hash, filePath, generatedAt });
-      } else {
-        render = await this.certificateRenderModel.create({
-          eventId,
-          projectId,
-          userId,
-          contentHash: hash,
-          filePath,
-          generatedAt,
-        });
-      }
-    }
-
-    const fullPath = path.join(getCertificateDir(eventId), render.filePath);
-    const buffer = await readFile(fullPath);
-
-    return {
-      file: new StreamableFile(buffer, { type: 'application/pdf' }),
-      hash: render.contentHash,
-      generatedAt: render.generatedAt,
-    };
+    const title =
+      printable.length === 1
+        ? certificateTitle(printable[0])
+        : `Certificates - ${event.eventTitle}`;
+    return buildCertificateDocument(title, pages, { printHint: true });
   }
 
   async listCertificateAssets(
@@ -444,126 +516,14 @@ export class CertificateService {
     };
   }
 
-  private compileCertificateHtml(
+  private renderCertificateBody(
     bodyHtml: string,
     context: Record<string, unknown>,
   ): string {
-    const template = Handlebars.compile(bodyHtml, { noEscape: true });
-    const contentHtml = template(context);
-
-    return `<!DOCTYPE html>
-<html>
-<head>
-<style>
-  body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-  }
-</style>
-</head>
-<body>${contentHtml}</body>
-</html>`;
+    return Handlebars.compile(bodyHtml, { noEscape: true })(context);
   }
 
-  private async renderPdf(html: string): Promise<Buffer> {
-    // Containers (dev and deploy) run this as root with no user-namespace
-    // sandboxing available — see the identical note in PresentationService.
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox'],
-    });
-
-    try {
-      const page = await browser.newPage();
-      await page.setContent(html);
-      const pdf = await page.pdf({
-        format: 'A4',
-        landscape: true,
-        printBackground: true,
-      });
-      return Buffer.from(pdf);
-    } finally {
-      await browser.close();
-    }
-  }
-
-  /** Only reached on a cache miss/stale hash — everything above this point is pure DB reads. */
-  private async renderCertificate(
-    eventId: number,
-    event: Event,
-    template: CertificateTemplate,
-    participant: ParticipantRecord,
-  ): Promise<string> {
-    const assets = await this.loadAssetsContext(eventId);
-    const context = this.buildCertificateContext(event, participant, assets);
-    const html = this.compileCertificateHtml(template.bodyHtml, context);
-    const pdf = await this.renderPdf(html);
-
-    const dir = getCertificateDir(eventId);
-    await mkdir(dir, { recursive: true });
-    const filename = `certificate-${participant.projectId}-${participant.userId}.pdf`;
-    await writeFile(path.join(dir, filename), pdf);
-    return filename;
-  }
-
-  /**
-   * Cheap stand-in for the hash: the raw text/name fields plus a fingerprint
-   * of the assets folder (filenames + mtimes, not file contents) — never the
-   * fully resolved `assets` data URIs, so a status poll never pays for
-   * reading/base64-encoding every logo. Only an actual render
-   * (`renderCertificate`/`previewCertificateDraft`, cache-miss-only) loads
-   * the real data URIs via `loadAssetsContext`.
-   */
-  private hashCertificate(
-    bodyHtml: string,
-    participant: ParticipantRecord,
-    assetsFingerprint: string,
-  ): string {
-    return createHash('sha256')
-      .update(
-        JSON.stringify({
-          bodyHtml,
-          text: participant.certificateText,
-          firstname: participant.firstname,
-          lastname: participant.lastname,
-          isOwner: participant.isOwner,
-          projectName: participant.projectName,
-          awardWon: participant.awardWon,
-          awardCategoryName: participant.awardCategoryName,
-          assetsFingerprint,
-        }),
-      )
-      .digest('hex');
-  }
-
-  private async loadAssetsFingerprint(eventId: number): Promise<string> {
-    let entries;
-    try {
-      entries = await readdir(getCertificateAssetsDir(eventId), {
-        withFileTypes: true,
-      });
-    } catch {
-      return 'none';
-    }
-
-    const stats = await Promise.all(
-      entries
-        .filter(
-          (entry) =>
-            entry.isFile() && sanitizeCertificateAssetFilename(entry.name),
-        )
-        .map(async (entry) => {
-          const fileStat = await stat(
-            path.join(getCertificateAssetsDir(eventId), entry.name),
-          );
-          return `${entry.name}:${fileStat.mtimeMs}:${fileStat.size}`;
-        }),
-    );
-
-    return createHash('sha256').update(stats.sort().join('|')).digest('hex');
-  }
-
-  /** Logos/seals/signatures uploaded for the event, inlined as data URIs so Puppeteer never needs filesystem access from the page itself. */
+  /** Logos/seals/signatures uploaded for the event, inlined as data URIs so the print page is fully self-contained. */
   private async loadAssetsContext(
     eventId: number,
   ): Promise<Record<string, string>> {

@@ -7,15 +7,12 @@ import {
   Param,
   Post,
   Req,
-  Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express/multer';
 import { ApiCookieAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
 import { FloorplansOverviewDto } from '../dto/floorplans-overview.dto';
 import { MailTemplateContextRequestDto } from '../dto/mail-template-context.dto';
 import { PresentationAssetsOverviewDto } from '../dto/presentation-assets.dto';
@@ -23,6 +20,7 @@ import { PreviewPresentationSlideDraftDto } from '../dto/presentation-preview.dt
 import { SlideListResponseDto } from '../dto/slide.dto';
 import { MulterFile } from '../file-upload/multer-file.type';
 import { AdminService } from './admin.service';
+import type { SlideHtmlResult } from '../presentation/presentation.service';
 import { MandatoryAdminCookieGuard } from '../auth/mandatory-admin-cookie.guard';
 
 interface AdminRequestUser {
@@ -154,23 +152,21 @@ export class AdminController {
     );
   }
 
-  @Get('presentation-slides/preview/:key/image')
+  /**
+   * JSON rather than a text/html page: the admin page handler fetches it
+   * server-side and shows it in a sandboxed `srcdoc` iframe (the API's
+   * `frame-ancestors 'self'` would block framing it from the admin origin).
+   */
+  @Get('presentation-slides/preview/:key/html')
   @UseGuards(MandatoryAdminCookieGuard)
-  async getPresentationSlideImage(
+  getPresentationSlideHtml(
     @Req() req: { user?: AdminRequestUser },
     @Param('key') key: string,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<StreamableFile> {
-    const { file, hash, generatedAt } =
-      await this.adminService.getPresentationSlideImage(
-        this.getEventId(req),
-        key,
-      );
-
-    res.setHeader('ETag', `"${hash}"`);
-    res.setHeader('Last-Modified', generatedAt.toUTCString());
-    res.setHeader('Cache-Control', 'no-cache');
-    return file;
+  ): Promise<SlideHtmlResult> {
+    return this.adminService.getPresentationSlideHtml(
+      this.getEventId(req),
+      key,
+    );
   }
 
   @Post('presentation-slides/preview/draft')
@@ -179,7 +175,7 @@ export class AdminController {
   previewPresentationSlideDraft(
     @Req() req: { user?: AdminRequestUser },
     @Body() body: PreviewPresentationSlideDraftDto,
-  ): Promise<{ imageBase64: string }> {
+  ): Promise<{ html: string }> {
     return this.adminService.previewPresentationSlideDraft(
       this.getEventId(req),
       body,

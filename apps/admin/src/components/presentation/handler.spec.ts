@@ -13,6 +13,11 @@ test('handler reads slide configs directly and proxies deck rendering through th
   assert.match(source, /action === 'load-projects'/);
   assert.match(source, /'\/admin\/presentation-slides\/preview\/projects'/);
   assert.match(source, /action === 'preview'/);
-  assert.match(source, /api\.post<\{\s*imageBase64: string\s*\}>/);
+  assert.match(source, /api\.post<\{\s*html: string\s*\}>/);
   assert.match(source, /'\/admin\/presentation-slides\/preview\/draft'/);
+  // Carousel slides come back as HTML one at a time (shown via srcdoc), not
+  // as image URLs the browser loads from the API.
+  assert.match(source, /action === 'slide-html'/);
+  assert.match(source, /\/admin\/presentation-slides\/preview\/\$\{encodeURIComponent\(key\)\}\/html/);
+  assert.doesNotMatch(source, /\/image/);
 });

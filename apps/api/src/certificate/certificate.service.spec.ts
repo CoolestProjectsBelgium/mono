@@ -5,7 +5,6 @@ import { getModelToken } from '@nestjs/sequelize';
 import {
   Award,
   Certificate,
-  CertificateRender,
   CertificateTemplate,
   Event,
   Project,
@@ -14,23 +13,10 @@ import {
 } from '@coolestprojects/database';
 import { CertificateService } from './certificate.service';
 
-const pdf = vi.fn().mockResolvedValue(Buffer.from('fake-pdf'));
-const newPage = vi.fn().mockResolvedValue({
-  setContent: vi.fn().mockResolvedValue(undefined),
-  pdf,
-});
-const closeBrowser = vi.fn().mockResolvedValue(undefined);
-const launch = vi.fn().mockResolvedValue({ newPage, close: closeBrowser });
-
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: (...args: unknown[]): unknown => launch(...args) },
-}));
-
 vi.mock('node:fs/promises', () => ({
   mkdir: vi.fn().mockResolvedValue(undefined),
   writeFile: vi.fn().mockResolvedValue(undefined),
-  readFile: vi.fn().mockResolvedValue(Buffer.from('cached-pdf')),
+  readFile: vi.fn().mockResolvedValue(Buffer.from('asset')),
   readdir: vi.fn().mockRejectedValue(new Error('ENOENT')),
   stat: vi.fn(),
   unlink: vi.fn().mockResolvedValue(undefined),
@@ -43,9 +29,6 @@ describe('CertificateService', () => {
   let certificateFindAll: Mock;
   let certificateTemplateFindAll: Mock;
   let certificateTemplateFindOne: Mock;
-  let certificateRenderFindAll: Mock;
-  let certificateRenderFindOne: Mock;
-  let certificateRenderCreate: Mock;
   let awardFindAll: Mock;
 
   const event = { id: 1, eventTitle: 'Coolest Projects' };
@@ -75,14 +58,6 @@ describe('CertificateService', () => {
       language: 'en',
       bodyHtml: '<p>{{participant.firstname}}</p>',
     });
-    certificateRenderFindAll = vi.fn().mockResolvedValue([]);
-    certificateRenderFindOne = vi.fn().mockResolvedValue(null);
-    certificateRenderCreate = vi.fn().mockImplementation((data) =>
-      Promise.resolve({
-        ...data,
-        update: vi.fn().mockResolvedValue(undefined),
-      }),
-    );
     awardFindAll = vi.fn().mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -109,14 +84,6 @@ describe('CertificateService', () => {
             findOne: certificateTemplateFindOne,
           },
         },
-        {
-          provide: getModelToken(CertificateRender),
-          useValue: {
-            findAll: certificateRenderFindAll,
-            findOne: certificateRenderFindOne,
-            create: certificateRenderCreate,
-          },
-        },
         { provide: getModelToken(Award), useValue: { findAll: awardFindAll } },
       ],
     }).compile();
@@ -125,14 +92,12 @@ describe('CertificateService', () => {
   });
 
   describe('listParticipantStatus', () => {
-    it('reports hasTemplate: false and never renders when no template exists for the language', async () => {
+    it('reports hasTemplate: false when no template exists for the language', async () => {
       certificateTemplateFindAll.mockResolvedValue([]);
 
       const [status] = await service.listParticipantStatus(1);
 
       expect(status.hasTemplate).toBe(false);
-      expect(status.upToDate).toBe(false);
-      expect(launch).not.toHaveBeenCalled();
     });
 
     it('reflects award-won status from the Award/VoteCategory join', async () => {
@@ -149,93 +114,152 @@ describe('CertificateService', () => {
 
       expect(status.awardWon).toBe(true);
       expect(status.awardCategoryName).toBe('Best design');
-      expect(launch).not.toHaveBeenCalled();
-    });
-
-    it('never touches Puppeteer just to list status', async () => {
-      await service.listParticipantStatus(1);
-
-      expect(launch).not.toHaveBeenCalled();
+      expect(status.hasTemplate).toBe(true);
     });
   });
 
-  describe('getCertificatePdf', () => {
-    it('renders via Puppeteer and caches on a miss', async () => {
-      const result = await service.getCertificatePdf(1, 1, 1);
+  describe('getCertificatePrintHtml', () => {
+    const pages = (html: string) =>
+      [
+        ...html.matchAll(
+          /<section class="certificate-page">(.*?)<\/section>/gs,
+        ),
+      ].map((match) => match[1]);
 
-      expect(launch).toHaveBeenCalledTimes(1);
-      expect(certificateRenderCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ eventId: 1, projectId: 1, userId: 1 }),
-      );
-      expect(result.hash).toBeTruthy();
-    });
-
-    it('skips Puppeteer entirely on a cache hit', async () => {
-      const first = await service.getCertificatePdf(1, 1, 1);
-      certificateRenderFindOne.mockResolvedValue({
-        contentHash: first.hash,
-        generatedAt: first.generatedAt,
-        filePath: 'certificate-1-1.pdf',
-      });
-      launch.mockClear();
-
-      await service.getCertificatePdf(1, 1, 1);
-
-      expect(launch).not.toHaveBeenCalled();
-    });
-
-    it('re-renders when the cached hash no longer matches the current content', async () => {
-      const first = await service.getCertificatePdf(1, 1, 1);
-      certificateRenderFindOne.mockResolvedValue({
-        contentHash: first.hash,
-        generatedAt: first.generatedAt,
-        filePath: 'certificate-1-1.pdf',
-        update: vi.fn().mockResolvedValue(undefined),
-      });
-      certificateFindAll.mockResolvedValue([
-        { projectId: 1, text: 'Updated text' },
+    it('renders one A4-landscape page per participant, in hand-out order', async () => {
+      userProjectFindAll.mockResolvedValue([
+        membership({
+          projectId: 2,
+          userId: 3,
+          isOwner: false,
+          project: { name: 'Zebra Bot' },
+          user: { firstname: 'Grace', lastname: 'Hopper', language: 'en' },
+        }),
+        membership({
+          projectId: 2,
+          userId: 4,
+          project: { name: 'Zebra Bot' },
+          user: { firstname: 'Alan', lastname: 'Turing', language: 'en' },
+        }),
+        membership(),
       ]);
-      launch.mockClear();
 
-      await service.getCertificatePdf(1, 1, 1);
+      const html = await service.getCertificatePrintHtml(1);
 
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(pages(html)).toEqual([
+        '<p>Ada</p>',
+        '<p>Alan</p>',
+        '<p>Grace</p>',
+      ]);
+      expect(html).toContain('size: A4 landscape');
+      expect(html).toContain('print-color-adjust: exact');
+      expect(html).toContain('<title>Certificates - Coolest Projects</title>');
+      expect(html).toContain('class="print-hint"');
     });
 
-    it('throws NotFoundException when no template exists for the participant language', async () => {
-      certificateTemplateFindOne.mockResolvedValue(null);
+    it('narrows to a single participant and names the page after them', async () => {
+      userProjectFindAll.mockResolvedValue([
+        membership(),
+        membership({
+          userId: 2,
+          user: { firstname: 'Grace', lastname: 'Hopper', language: 'en' },
+        }),
+      ]);
 
-      await expect(service.getCertificatePdf(1, 1, 1)).rejects.toBeInstanceOf(
-        NotFoundException,
+      const html = await service.getCertificatePrintHtml(1, {
+        projectId: 1,
+        userId: 2,
+      });
+
+      expect(pages(html)).toEqual(['<p>Grace</p>']);
+      expect(html).toContain(
+        '<title>Certificate - Grace Hopper - Robot Dog</title>',
       );
-      expect(launch).not.toHaveBeenCalled();
     });
 
-    it('throws NotFoundException for an unknown participant', async () => {
-      await expect(service.getCertificatePdf(1, 1, 999)).rejects.toBeInstanceOf(
-        NotFoundException,
+    it("filters by language and uses each language's own template", async () => {
+      certificateTemplateFindAll.mockResolvedValue([
+        { language: 'en', bodyHtml: '<p>EN {{participant.firstname}}</p>' },
+        { language: 'nl', bodyHtml: '<p>NL {{participant.firstname}}</p>' },
+      ]);
+      userProjectFindAll.mockResolvedValue([
+        membership(),
+        membership({
+          userId: 2,
+          user: { firstname: 'Jan', lastname: 'Peeters', language: 'nl' },
+        }),
+      ]);
+
+      expect(pages(await service.getCertificatePrintHtml(1))).toEqual([
+        '<p>EN Ada</p>',
+        '<p>NL Jan</p>',
+      ]);
+      expect(
+        pages(await service.getCertificatePrintHtml(1, { language: 'nl' })),
+      ).toEqual(['<p>NL Jan</p>']);
+    });
+
+    it('leaves out participants whose language has no template', async () => {
+      userProjectFindAll.mockResolvedValue([
+        membership(),
+        membership({
+          userId: 2,
+          user: { firstname: 'Marie', lastname: 'Curie', language: 'fr' },
+        }),
+      ]);
+
+      expect(pages(await service.getCertificatePrintHtml(1))).toEqual([
+        '<p>Ada</p>',
+      ]);
+    });
+
+    it('throws NotFoundException when nothing is printable', async () => {
+      certificateTemplateFindAll.mockResolvedValue([]);
+      await expect(service.getCertificatePrintHtml(1)).rejects.toThrow(
+        'No certificate template',
       );
+
+      await expect(
+        service.getCertificatePrintHtml(1, { projectId: 999 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('escapes the page title but leaves template HTML as authored', async () => {
+      userProjectFindAll.mockResolvedValue([
+        membership({ project: { name: '<b>Bots & Co</b>' } }),
+      ]);
+
+      const html = await service.getCertificatePrintHtml(1, {
+        projectId: 1,
+        userId: 1,
+      });
+
+      expect(html).toContain(
+        '<title>Certificate - Ada Lovelace - &lt;b&gt;Bots &amp; Co&lt;/b&gt;</title>',
+      );
+      expect(pages(html)).toEqual(['<p>Ada</p>']);
     });
   });
 
   describe('previewCertificateDraft', () => {
-    it('renders the caller-supplied text without writing to the render cache or disk', async () => {
+    it('renders the caller-supplied text into the print document without writing anything', async () => {
       const { writeFile } = (await vi.importMock('node:fs/promises')) as {
         writeFile: Mock;
       };
       writeFile.mockClear();
 
-      const buffer = await service.previewCertificateDraft(1, {
+      const html = await service.previewCertificateDraft(1, {
         projectId: 1,
         userId: 1,
         bodyHtml: '<p>{{certificate.text}}</p>',
         text: 'Draft text',
       });
 
-      expect(buffer).toEqual(Buffer.from('fake-pdf'));
-      expect(launch).toHaveBeenCalledTimes(1);
+      expect(html).toContain(
+        '<section class="certificate-page"><p>Draft text</p></section>',
+      );
+      expect(html).not.toContain('class="print-hint"');
       expect(writeFile).not.toHaveBeenCalled();
-      expect(certificateRenderCreate).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException for an unknown participant', async () => {

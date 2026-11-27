@@ -19,7 +19,9 @@ confirm with whoever added them before removing:
 - `apps/registration/scripts/auth-navigation-smoke.mjs`
 - `apps/registration/scripts/verify-auth-cookie.mjs`
 - `apps/voting/scripts/smoke-projects.mjs`
-- `apps/eventguide/scripts/debug-map.mjs`
+- `apps/eventguide/scripts/debug-map.mjs` — imports `puppeteer`, which is no longer a dependency
+  anywhere in the repo (removed with the move to browser-side rendering); run it after an ad-hoc
+  `npm install --no-save puppeteer` if it's still needed
 
 ## Re-verified false positives (kept, not removed)
 

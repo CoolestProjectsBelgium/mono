@@ -4,17 +4,12 @@ import { AuthGuard } from '@nestjs/passport';
 import { CertificateController } from './certificate.controller';
 import { CertificateService } from './certificate.service';
 
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: vi.fn() },
-}));
-
 describe('CertificateController', () => {
   let controller: CertificateController;
   const certificateService = {
     listParticipantStatus: vi.fn(),
     previewCertificateDraft: vi.fn(),
-    getCertificatePdf: vi.fn(),
+    getCertificatePrintHtml: vi.fn(),
     listCertificateAssets: vi.fn(),
     uploadCertificateAsset: vi.fn(),
     deleteCertificateAsset: vi.fn(),
@@ -54,9 +49,9 @@ describe('CertificateController', () => {
     );
   });
 
-  it('returns a base64-encoded preview PDF', async () => {
+  it('returns the preview document as HTML', async () => {
     certificateService.previewCertificateDraft.mockResolvedValue(
-      Buffer.from('fake-pdf'),
+      '<html>preview</html>',
     );
 
     const result = await controller.previewDraft(
@@ -70,35 +65,80 @@ describe('CertificateController', () => {
       bodyHtml: '<p>x</p>',
       text: 'x',
     });
-    expect(result).toEqual({
-      pdfBase64: Buffer.from('fake-pdf').toString('base64'),
-    });
+    expect(result).toEqual({ html: '<html>preview</html>' });
   });
 
-  it('streams a certificate PDF with cache headers', async () => {
-    const generatedAt = new Date('2026-01-01T00:00:00.000Z');
-    const file = { fake: 'streamable-file' };
-    certificateService.getCertificatePdf.mockResolvedValue({
-      file,
-      hash: 'abc123',
-      generatedAt,
-    });
-    const res = { setHeader: vi.fn() };
+  const htmlResponse = () => {
+    const res = {
+      setHeader: vi.fn(),
+      type: vi.fn(),
+      send: vi.fn(),
+    };
+    res.type.mockReturnValue(res);
+    return res;
+  };
 
-    const result = await controller.getPdf(
+  it("serves one participant's print page under a script-free CSP", async () => {
+    certificateService.getCertificatePrintHtml.mockResolvedValue(
+      '<html>1</html>',
+    );
+    const res = htmlResponse();
+
+    await controller.printCertificate(
       { user: { adminUser: { eventId: 6 } } },
-      '1',
-      '2',
+      1,
+      2,
       res as never,
     );
 
-    expect(certificateService.getCertificatePdf).toHaveBeenCalledWith(6, 1, 2);
-    expect(res.setHeader).toHaveBeenCalledWith('ETag', '"abc123"');
-    expect(res.setHeader).toHaveBeenCalledWith(
-      'Last-Modified',
-      generatedAt.toUTCString(),
+    expect(certificateService.getCertificatePrintHtml).toHaveBeenCalledWith(6, {
+      projectId: 1,
+      userId: 2,
+    });
+    expect(res.type).toHaveBeenCalledWith('html');
+    expect(res.send).toHaveBeenCalledWith('<html>1</html>');
+    const csp = res.setHeader.mock.calls.find(
+      ([name]) => name === 'Content-Security-Policy',
+    )?.[1] as string;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).not.toContain('script-src');
+  });
+
+  it('passes the optional project and language filters to the batch print page', async () => {
+    certificateService.getCertificatePrintHtml.mockResolvedValue(
+      '<html>n</html>',
     );
-    expect(result).toBe(file);
+
+    await controller.printCertificates(
+      { user: { adminUser: { eventId: 6 } } },
+      htmlResponse() as never,
+      '4',
+      'nl',
+    );
+    expect(certificateService.getCertificatePrintHtml).toHaveBeenLastCalledWith(
+      6,
+      { projectId: 4, language: 'nl' },
+    );
+
+    await controller.printCertificates(
+      { user: { adminUser: { eventId: 6 } } },
+      htmlResponse() as never,
+    );
+    expect(certificateService.getCertificatePrintHtml).toHaveBeenLastCalledWith(
+      6,
+      { projectId: undefined, language: undefined },
+    );
+  });
+
+  it('rejects a malformed projectId on the batch print page', async () => {
+    await expect(
+      controller.printCertificates(
+        { user: { adminUser: { eventId: 6 } } },
+        htmlResponse() as never,
+        'abc',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(certificateService.getCertificatePrintHtml).not.toHaveBeenCalled();
   });
 
   it('lists certificate assets for the logged-in event', async () => {

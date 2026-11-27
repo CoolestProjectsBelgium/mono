@@ -4,6 +4,10 @@
 # without anyone touching the device.
 #
 # Install:
+#   0. sudo apt install curl jq chromium fonts-liberation
+#      (Bullseye or older: chromium-browser instead of chromium). Chromium renders
+#      each slide's HTML to a PNG on the device; fonts-liberation stands in for
+#      Arial, the slides' default font. Any Pi from the Pi 2 up can run it.
 #   1. Copy the presentation app onto the Pi, e.g. /opt/coolestprojects/presentation/
 #      (this file assumes that path — edit ExecStart/WorkingDirectory below if different)
 #   2. sudo useradd --system --home /var/lib/presentation-deck --create-home presentation
@@ -40,6 +44,9 @@ RestartSec=10
 
 # Hardening: this only ever needs to write OUTPUT_DIR (set in the env
 # file) and read its own script — everything else on disk stays read-only.
+# Chromium fits inside that: its throwaway profile lives in OUTPUT_DIR/.tmp
+# and the service user's home (caches) is OUTPUT_DIR itself. Don't add
+# MemoryDenyWriteExecute=yes — Chromium's JavaScript engine needs it off.
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

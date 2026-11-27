@@ -34,23 +34,57 @@ function loadDotEnv(envPath) {
   }
 }
 
-async function main() {
-  loadDotEnv(path.join(process.cwd(), '.env'));
-
-  const viewsDir = path.join(process.cwd(), 'sql-views');
-  if (!fs.existsSync(viewsDir)) {
-    console.log('No sql-views directory — skipping.');
+/**
+ * Deploy-time database changes that Sequelize `sync({ alter: true })` cannot
+ * make (it never drops tables). Each file in `db-migrations/` exports
+ * `up({ query, uploadRoot, log })`. They run on every API deploy, in file-name
+ * order, so each one must be idempotent (`DROP TABLE IF EXISTS`, ...).
+ *
+ * @param {import('mysql2/promise').Connection} connection
+ * @param {string} migrationsDir
+ */
+async function runMigrations(connection, migrationsDir) {
+  if (!fs.existsSync(migrationsDir)) {
     return;
   }
-
   const files = fs
+    .readdirSync(migrationsDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.cjs'))
+    .map((entry) => entry.name)
+    .sort();
+
+  for (const file of files) {
+    const migration = require(path.join(migrationsDir, file));
+    process.stdout.write(`Migration ${file}: ${migration.description || ''}\n`);
+    await migration.up({
+      query: (sql) => connection.query(sql),
+      uploadRoot: process.env.UPLOAD_ROOT,
+      log: (message) => process.stdout.write(`  ${message}\n`),
+    });
+  }
+}
+
+/** @param {string} viewsDir */
+function listViewFiles(viewsDir) {
+  if (!fs.existsSync(viewsDir)) {
+    return [];
+  }
+  return fs
     .readdirSync(viewsDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
     .sort();
+}
 
-  if (files.length === 0) {
-    console.log('No SQL view files — skipping.');
+async function main() {
+  loadDotEnv(path.join(process.cwd(), '.env'));
+
+  const migrationsDir = path.join(process.cwd(), 'db-migrations');
+  const viewsDir = path.join(process.cwd(), 'sql-views');
+  const viewFiles = listViewFiles(viewsDir);
+
+  if (!fs.existsSync(migrationsDir) && viewFiles.length === 0) {
+    console.log('No db-migrations or SQL view files: skipping.');
     return;
   }
 
@@ -64,18 +98,23 @@ async function main() {
   });
 
   try {
-    for (const file of files) {
+    await runMigrations(connection, migrationsDir);
+    for (const file of viewFiles) {
       const sql = fs.readFileSync(path.join(viewsDir, file), 'utf8');
       process.stdout.write(`Applying ${file}...\n`);
       await connection.query(sql);
     }
-    process.stdout.write('SQL views applied.\n');
+    process.stdout.write('Database changes and SQL views applied.\n');
   } finally {
     await connection.end();
   }
 }
 
-main().catch((error) => {
-  console.error(error.message || error);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message || error);
+    process.exit(1);
+  });
+}
+
+module.exports = { runMigrations };

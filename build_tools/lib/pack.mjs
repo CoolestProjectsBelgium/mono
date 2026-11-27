@@ -221,7 +221,6 @@ export function packApp(input) {
       runImpl('npm', ['install', '--omit=dev'], {
         cwd: stageDir,
         stdio: 'inherit',
-        env: { PUPPETEER_SKIP_DOWNLOAD: '1' },
       });
     }
 

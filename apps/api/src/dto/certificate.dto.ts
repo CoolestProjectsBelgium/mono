@@ -9,8 +9,6 @@ export class ParticipantCertificateStatusDto {
   awardWon!: boolean;
   awardCategoryName!: string | null;
   hasTemplate!: boolean;
-  upToDate!: boolean;
-  generatedAt!: string | null;
 }
 
 export class PreviewCertificateDraftDto {
@@ -21,7 +19,7 @@ export class PreviewCertificateDraftDto {
 }
 
 export class PreviewCertificateDraftResponseDto {
-  pdfBase64!: string;
+  html!: string;
 }
 
 export class CertificateAssetListItemDto {

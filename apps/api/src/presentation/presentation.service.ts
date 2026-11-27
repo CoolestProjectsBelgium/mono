@@ -1,18 +1,16 @@
-import { Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import {
   Attachment,
   Event,
   EventTable,
   PresentationCheckin,
-  PresentationRender,
   PresentationSlide,
   Project,
 } from '@coolestprojects/database';
 import * as Handlebars from 'handlebars';
-import puppeteer from 'puppeteer';
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import { parseTableNumber } from '../eventguide/parse-table-number';
 import {
@@ -57,7 +55,6 @@ export interface SlideSummary {
   order: number;
   time: number;
   hash: string;
-  generatedAt: string | null;
 }
 
 export interface SlideListResult {
@@ -67,13 +64,16 @@ export interface SlideListResult {
 
 export interface SlideMeta {
   hash: string;
-  generatedAt: Date | null;
 }
 
-export interface SlideImageResult {
-  file: StreamableFile;
+/**
+ * A slide as a self-contained HTML document (images and fonts inlined as
+ * `data:` URIs), laid out for the requested resolution. Devices render it to
+ * an image themselves; the API no longer runs a browser.
+ */
+export interface SlideHtmlResult {
+  html: string;
   hash: string;
-  generatedAt: Date;
 }
 
 @Injectable()
@@ -85,8 +85,6 @@ export class PresentationService {
     private readonly projectModel: typeof Project,
     @InjectModel(PresentationSlide)
     private readonly presentationSlideModel: typeof PresentationSlide,
-    @InjectModel(PresentationRender)
-    private readonly presentationRenderModel: typeof PresentationRender,
     @InjectModel(PresentationCheckin)
     private readonly presentationCheckinModel: typeof PresentationCheckin,
   ) {}
@@ -114,31 +112,17 @@ export class PresentationService {
     eventId: number,
     resolutionKey?: string,
   ): Promise<SlideListResult> {
-    const resolution = resolvePresentationResolution(resolutionKey);
+    // Validates the key (400 on an unsupported value) even though the hash
+    // itself does not depend on it — a device renders at its own size.
+    resolvePresentationResolution(resolutionKey);
     const { specs, assetsFingerprint } = await this.loadDeckContext(eventId);
-    const renders = await this.presentationRenderModel.findAll({
-      where: {
-        eventId,
-        resolution: resolution.key,
-        slideKey: specs.map((spec) => spec.key),
-      },
-    });
-    const renderByKey = new Map(
-      renders.map((render) => [render.slideKey, render]),
-    );
 
-    const slides: SlideSummary[] = specs.map((spec) => {
-      const hash = this.hashSlide(spec, assetsFingerprint);
-      const render = renderByKey.get(spec.key);
-      const upToDate = render && render.contentHash === hash;
-      return {
-        key: spec.key,
-        order: spec.order,
-        time: spec.time,
-        hash,
-        generatedAt: upToDate ? render.generatedAt.toISOString() : null,
-      };
-    });
+    const slides: SlideSummary[] = specs.map((spec) => ({
+      key: spec.key,
+      order: spec.order,
+      time: spec.time,
+      hash: this.hashSlide(spec, assetsFingerprint),
+    }));
 
     const rollup = createHash('sha256')
       .update(slides.map((slide) => `${slide.key}:${slide.hash}`).join('|'))
@@ -147,69 +131,36 @@ export class PresentationService {
     return { slides, hash: rollup };
   }
 
-  /** Hash/last-generated lookup only — never renders. Backs the `HEAD` route. */
+  /** Hash lookup only — never builds the HTML. Backs the `HEAD` route. */
   async getSlideMeta(
     eventId: number,
     key: string,
     resolutionKey?: string,
   ): Promise<SlideMeta> {
-    const resolution = resolvePresentationResolution(resolutionKey);
+    resolvePresentationResolution(resolutionKey);
     const { specs, assetsFingerprint } = await this.loadDeckContext(eventId);
     const spec = this.findSpec(specs, key);
-    const hash = this.hashSlide(spec, assetsFingerprint);
-
-    const render = await this.presentationRenderModel.findOne({
-      where: { eventId, slideKey: key, resolution: resolution.key },
-    });
-    const upToDate = render && render.contentHash === hash;
-
-    return { hash, generatedAt: upToDate ? render.generatedAt : null };
+    return { hash: this.hashSlide(spec, assetsFingerprint) };
   }
 
-  async getSlideImage(
+  /**
+   * The slide as standalone HTML for `resolutionKey`. Built on demand (it is
+   * Handlebars plus inlined images, no browser involved), so there is no
+   * server-side render cache; `hash` lets the caller skip unchanged slides.
+   */
+  async getSlideHtml(
     eventId: number,
     key: string,
     resolutionKey?: string,
-  ): Promise<SlideImageResult> {
+  ): Promise<SlideHtmlResult> {
     const resolution = resolvePresentationResolution(resolutionKey);
     const { common, specs, assetsFingerprint } =
       await this.loadDeckContext(eventId);
     const spec = this.findSpec(specs, key);
-    const hash = this.hashSlide(spec, assetsFingerprint);
-
-    let render = await this.presentationRenderModel.findOne({
-      where: { eventId, slideKey: key, resolution: resolution.key },
-    });
-
-    if (!render || render.contentHash !== hash) {
-      const imagePath = await this.renderSlide(
-        eventId,
-        common,
-        spec,
-        resolution,
-      );
-      const generatedAt = new Date();
-      if (render) {
-        await render.update({ contentHash: hash, imagePath, generatedAt });
-      } else {
-        render = await this.presentationRenderModel.create({
-          eventId,
-          slideKey: key,
-          resolution: resolution.key,
-          contentHash: hash,
-          imagePath,
-          generatedAt,
-        });
-      }
-    }
-
-    const fullPath = path.join(getPresentationDir(eventId), render.imagePath);
-    const buffer = await readFile(fullPath);
 
     return {
-      file: new StreamableFile(buffer, { type: 'image/png' }),
-      hash: render.contentHash,
-      generatedAt: render.generatedAt,
+      html: await this.buildSlideHtml(eventId, common, spec, resolution),
+      hash: this.hashSlide(spec, assetsFingerprint),
     };
   }
 
@@ -237,14 +188,13 @@ export class PresentationService {
   /**
    * Renders a slide with a caller-supplied `body` instead of the saved one —
    * for the admin quick-edit preview. Uses the slide's real, saved
-   * `dataSource`/`cardinality`/`imagePath` and real project data, but never
-   * writes to `PresentationRender` or disk: this is a throwaway render, not
-   * part of the delta-sync cache the Pi devices rely on.
+   * `dataSource`/`cardinality`/`imagePath` and real project data. Laid out
+   * at the canonical 1920x1080; the admin page scales it to fit.
    */
   async previewSlideDraft(
     eventId: number,
     input: { slideId: number; body: string; projectId?: number },
-  ): Promise<Buffer> {
+  ): Promise<string> {
     const config = await this.presentationSlideModel.findOne({
       where: { id: input.slideId, eventId },
     });
@@ -283,14 +233,12 @@ export class PresentationService {
         )
       : null;
 
-    const canonical = resolvePresentationResolution();
-    const html = this.compileSlideHtml(
+    return this.compileSlideHtml(
       input.body,
       backgroundDataUri,
       templateContext,
-      canonical,
+      resolvePresentationResolution(),
     );
-    return this.screenshotHtml(html, canonical);
   }
 
   /** Visible-project options for the admin's perRecord preview picker. */
@@ -451,8 +399,8 @@ export class PresentationService {
     };
   }
 
-  /** Only reached on a cache miss/stale hash — everything above this point is pure DB reads. */
-  private async renderSlide(
+  /** The only step that reads files (images become data URIs); everything before it is DB reads. */
+  private async buildSlideHtml(
     eventId: number,
     common: Record<string, unknown>,
     spec: SlideSpec,
@@ -469,19 +417,12 @@ export class PresentationService {
         )
       : null;
 
-    const html = this.compileSlideHtml(
+    return this.compileSlideHtml(
       spec.body,
       backgroundDataUri,
       templateContext,
       resolution,
     );
-    const png = await this.screenshotHtml(html, resolution);
-
-    const dir = getPresentationDir(eventId);
-    await mkdir(dir, { recursive: true });
-    const filename = `${spec.key}-${resolution.key}.png`;
-    await writeFile(path.join(dir, filename), png);
-    return filename;
   }
 
   private async buildTemplateContext(
@@ -523,9 +464,9 @@ export class PresentationService {
    * Cheap stand-in for the assets folder's content on the hot list/meta poll
    * path: a hash of filenames + mtimes + sizes, not file contents, so a Pi
    * checking for changes doesn't pay for reading/base64-encoding every logo
-   * on every poll. Only actually reached-for-render code
-   * (`renderSlide`/`previewSlideDraft`, both cache-miss-only) loads the real
-   * data URIs via `loadAssetsContext`.
+   * on every poll. Only building a slide's HTML
+   * (`buildSlideHtml`/`previewSlideDraft`) loads the real data URIs via
+   * `loadAssetsContext`.
    */
   private async loadAssetsFingerprint(eventId: number): Promise<string> {
     let entries;
@@ -589,7 +530,7 @@ export class PresentationService {
     return assets;
   }
 
-  /** Inlines a file as a data URI so Puppeteer never needs network/filesystem access from the page itself. */
+  /** Inlines a file as a data URI so the slide HTML is self-contained — the device renders it from a local file, offline. */
   private async toDataUri(filePath: string): Promise<string | null> {
     try {
       const buffer = await readFile(filePath);
@@ -629,6 +570,7 @@ export class PresentationService {
     return `<!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8">
 <style>
   body {
     margin: 0;
@@ -648,32 +590,5 @@ export class PresentationService {
 </head>
 <body><div class="presentation-canonical-canvas">${contentHtml}</div></body>
 </html>`;
-  }
-
-  private async screenshotHtml(
-    html: string,
-    resolution: PresentationResolution,
-  ): Promise<Buffer> {
-    // Containers (dev and deploy) run this as root with no user-namespace sandboxing
-    // available, which Chrome's zygote refuses to start under unless sandboxing is
-    // disabled explicitly (see https://crbug.com/638180).
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox'],
-    });
-
-    try {
-      const page = await browser.newPage();
-      await page.setViewport({
-        width: resolution.width,
-        height: resolution.height,
-        deviceScaleFactor: 1,
-      });
-      await page.setContent(html);
-      const image = await page.screenshot({ type: 'png' });
-      return Buffer.from(image);
-    } finally {
-      await browser.close();
-    }
   }
 }

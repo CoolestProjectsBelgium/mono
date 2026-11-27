@@ -1,14 +1,3 @@
-import { StreamableFile } from '@nestjs/common';
-
-// puppeteer ships ESM-only; importing the real package would break Jest's
-// CJS transform here even though this spec never renders anything — only
-// `presentation.service.ts` (imported transitively via the controller)
-// touches it.
-vi.mock('puppeteer', () => ({
-  __esModule: true,
-  default: { launch: vi.fn() },
-}));
-
 import { PresentationController } from './presentation.controller';
 import { PresentationService } from './presentation.service';
 
@@ -16,17 +5,23 @@ describe('PresentationController', () => {
   let controller: PresentationController;
   const presentationService = {
     listSlides: vi.fn(),
-    getSlideImage: vi.fn(),
+    getSlideHtml: vi.fn(),
     getSlideMeta: vi.fn(),
     recordCheckin: vi.fn(),
     getAllowedResolutions: vi.fn(),
   };
 
   function fakeResponse() {
-    return {
+    const res = {
       status: vi.fn(),
       setHeader: vi.fn(),
-    } as unknown as import('express').Response;
+      type: vi.fn(),
+      send: vi.fn(),
+      end: vi.fn(),
+    };
+    res.status.mockReturnValue(res);
+    res.type.mockReturnValue(res);
+    return res;
   }
 
   beforeEach(() => {
@@ -99,74 +94,67 @@ describe('PresentationController', () => {
     });
   });
 
-  describe('getSlideImage', () => {
-    it('sets ETag/Last-Modified and returns the file on a normal request', async () => {
-      const file = new StreamableFile(Buffer.from('png'));
-      const generatedAt = new Date('2026-01-01T00:00:00.000Z');
-      presentationService.getSlideImage.mockResolvedValue({
-        file,
+  describe('getSlideHtml', () => {
+    it('sends the slide HTML with its ETag under a script-free CSP', async () => {
+      presentationService.getSlideHtml.mockResolvedValue({
+        html: '<html>slide</html>',
         hash: 'abc123',
-        generatedAt,
       });
       const res = fakeResponse();
 
-      const result = await controller.getSlideImage(
+      await controller.getSlideHtml(
         { currentEvent: 1 } as never,
         'slide-1',
         { headers: {} } as never,
-        res,
+        res as never,
         '1280x720',
       );
 
-      expect(result).toBe(file);
-      expect(presentationService.getSlideImage).toHaveBeenCalledWith(
+      expect(presentationService.getSlideHtml).toHaveBeenCalledWith(
         1,
         'slide-1',
         '1280x720',
       );
       expect(res.setHeader).toHaveBeenCalledWith('ETag', '"abc123"');
+      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-cache');
       expect(res.setHeader).toHaveBeenCalledWith(
-        'Last-Modified',
-        generatedAt.toUTCString(),
+        'Content-Security-Policy',
+        expect.stringContaining("default-src 'none'"),
       );
+      expect(res.type).toHaveBeenCalledWith('html');
+      expect(res.send).toHaveBeenCalledWith('<html>slide</html>');
       expect(res.status).not.toHaveBeenCalled();
     });
 
-    it('returns 304 and skips headers when If-None-Match already matches', async () => {
-      const file = new StreamableFile(Buffer.from('png'));
-      const generatedAt = new Date();
-      presentationService.getSlideImage.mockResolvedValue({
-        file,
+    it('answers 304 without a body when If-None-Match already matches', async () => {
+      presentationService.getSlideHtml.mockResolvedValue({
+        html: '<html>slide</html>',
         hash: 'abc123',
-        generatedAt,
       });
       const res = fakeResponse();
 
-      const result = await controller.getSlideImage(
+      await controller.getSlideHtml(
         { currentEvent: 1 } as never,
         'slide-1',
         { headers: { 'if-none-match': '"abc123"' } } as never,
-        res,
+        res as never,
       );
 
       expect(res.status).toHaveBeenCalledWith(304);
-      expect(result).toBeUndefined();
+      expect(res.end).toHaveBeenCalled();
+      expect(res.send).not.toHaveBeenCalled();
     });
   });
 
   describe('getSlideMeta (HEAD)', () => {
-    it('sets ETag/Last-Modified without calling the image-generating path', async () => {
-      const generatedAt = new Date('2026-01-01T00:00:00.000Z');
-      presentationService.getSlideMeta.mockResolvedValue({
-        hash: 'abc123',
-        generatedAt,
-      });
+    it('sets the ETag without building the slide HTML', async () => {
+      presentationService.getSlideMeta.mockResolvedValue({ hash: 'abc123' });
       const res = fakeResponse();
 
       await controller.getSlideMeta(
         { currentEvent: 1 } as never,
         'slide-1',
-        res,
+        res as never,
         '1280x720',
       );
 
@@ -175,32 +163,8 @@ describe('PresentationController', () => {
         'slide-1',
         '1280x720',
       );
-      expect(presentationService.getSlideImage).not.toHaveBeenCalled();
+      expect(presentationService.getSlideHtml).not.toHaveBeenCalled();
       expect(res.setHeader).toHaveBeenCalledWith('ETag', '"abc123"');
-      expect(res.setHeader).toHaveBeenCalledWith(
-        'Last-Modified',
-        generatedAt.toUTCString(),
-      );
-    });
-
-    it('omits Last-Modified when the slide has never been generated', async () => {
-      presentationService.getSlideMeta.mockResolvedValue({
-        hash: 'abc123',
-        generatedAt: null,
-      });
-      const res = fakeResponse();
-
-      await controller.getSlideMeta(
-        { currentEvent: 1 } as never,
-        'slide-1',
-        res,
-      );
-
-      expect(res.setHeader).toHaveBeenCalledWith('ETag', '"abc123"');
-      expect(res.setHeader).not.toHaveBeenCalledWith(
-        'Last-Modified',
-        expect.anything(),
-      );
     });
   });
 });
