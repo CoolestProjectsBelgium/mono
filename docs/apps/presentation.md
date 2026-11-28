@@ -83,7 +83,7 @@ Overrides (environment variables when running `docker compose`): `PI_RESOLUTION`
 `apps/presentation/sd-card/build-image.sh` builds a ready-to-flash image for one venue display. Flash it and power the Pi on: it applies its settings, switches to a read-only system and boots into the slide deck, with no keyboard, screen setup or installs on the device.
 
 - **Hardware:** Raspberry Pi 3, 4, 5 or Zero 2 W. The image uses Raspberry Pi OS Lite **64-bit** (arm64), which doesn't boot on a Pi 2 or older.
-- **Settings:** copy `sd-card/settings.env.example` to `settings.env` (git-ignored) and fill in the Wi-Fi, admin/SSH account and API credentials. Each setting is explained in the file.
+- **Settings:** copy `sd-card/settings.env.example` to `settings.env` (git-ignored) and fill in the Wi-Fi, admin/SSH account and API credentials. Each setting is explained in the file. The name, Wi-Fi and API login can be changed later on the card itself, without a rebuild (see [Changing settings on the day](#changing-settings-on-the-day)).
 - **Build** (Linux as root, e.g. the Dev Container; needs `mtools xz-utils python3 proot qemu-user e2fsprogs fdisk`, which the Dev Container image includes):
 
   ```bash
@@ -98,17 +98,18 @@ Overrides (environment variables when running `docker compose`): `PI_RESOLUTION`
 
 1. **Bake: the OS, the same on every card, cached per day in `sd-card/cache/`.** The script downloads the newest Raspberry Pi OS Lite 64-bit (or the pinned `BASE_IMAGE_URL`) and checks its SHA-256. It unpacks the root filesystem with `debugfs` and runs `sd-card/device/bake.sh` inside it as arm64, through `proot` and `qemu-aarch64`. That needs no loop devices, mounts or privileged container, only root for file ownership. Debian's proot (5.1) can't translate paths in newer system calls, mainly `faccessat2`, which is behind `test -x` and `ldd`. Programs using them see existing files as missing, which silently broke the initramfs build. So proot runs under `sd-card/proot-compat.py`, a small seccomp filter that makes those calls return ENOSYS, and qemu-user and glibc then fall back to the older calls. It leaves `statx` alone, because systemd's tools abort on its fallback. `bake.sh` then:
    - runs `apt full-upgrade` (OS, kernel, firmware) and installs Chromium, `fonts-liberation`, a minimal X server, `feh` and `overlayroot`
-   - creates the `presentation` user and enables `presentation-sync.service` (the unit from `systemd/`, plus a small drop-in)
+   - creates the `presentation` user and enables `presentation-sync.service` (the unit from `systemd/`, plus a small drop-in) and `display-settings.service`
    - sets up tty1 autologin into the kiosk in its own drop-in, `getty@tty1.service.d/kiosk-autologin.conf`. Raspberry Pi's cloud-init user setup (`userconf` → `cancel-rename`) runs raspi-config's "console, login required" on the first boot, which deletes exactly `autologin.conf`; this file survives that and sorts after it. It also masks the interactive first-boot user wizard (`userconfig.service`)
-   - mounts the boot partition read-only and keeps the journal in RAM
+   - mounts the boot partition read-only and root-only (`fmask=0077`: it holds the Wi-Fi and API passwords), and keeps the journal in RAM
 
    The upgraded kernels and initramfs are copied back to the boot partition. The bake stops unless each initramfs matches its kernel and contains `overlay.ko`, the overlayroot script and `e2fsck`: without them a Pi would boot but silently never go read-only. The script then rebuilds the root filesystem to fit and adds a 256 MB ext4 partition labelled **`slides`** after it. The first bake takes 15–30 minutes. Later cards that day reuse it; `--rebake` forces a fresh upgrade. The cache key covers the base image and every baked script.
-2. **Per card (seconds):** cloud-init `user-data`, `network-config` and `meta-data` on the FAT boot partition, generated from the settings file.
+2. **Per card (seconds):** on the FAT boot partition, generated from the settings file: `display-settings.txt` (name, Wi-Fi, API login) and cloud-init `user-data`, `network-config` (Ethernet only) and `meta-data`.
 
-**First boot (a minute or two).** cloud-init sets the hostname, timezone and keyboard, creates the admin user (passwordless sudo, SSH password and/or keys), joins the Wi-Fi (Ethernet DHCP always works too) and writes `/etc/presentation-sync.env` (root-only). It then replaces `user-data` and `network-config` on the boot partition with stubs, because FAT is world-readable, and disables cloud-init. With `READ_ONLY_ROOT=yes` (the default) it adds `overlayroot=tmpfs` to `cmdline.txt` (the same switch as raspi-config's *Overlay File System*), then reboots.
+**First boot (a minute or two).** cloud-init sets the timezone and keyboard, creates the admin user (passwordless sudo, SSH password and/or keys) and writes `/etc/presentation-sync.env` (root-only, the built-in API settings). It leaves the hostname alone (`preserve_hostname`) and only configures Ethernet; the name and Wi-Fi come from `display-settings.txt`, as on every boot. It then replaces `user-data` and `network-config` on the boot partition with stubs and disables cloud-init. With `READ_ONLY_ROOT=yes` (the default) it adds `overlayroot=tmpfs` to `cmdline.txt` (the same switch as raspi-config's *Overlay File System*), then reboots.
 
 **Every boot after that.**
 
+- **Settings:** `display-settings.service` applies `display-settings.txt`, before the network starts (next section).
 - **Read-only system:** the root filesystem is read-only, and all writes go to a RAM overlay that is gone after a reboot, so a power cut can't corrupt the card.
 - **Slides:** the only thing written to the card is the deck, on the `slides` partition mounted at `/var/lib/presentation-deck/deck`. It is mounted by a systemd mount unit (`var-lib-presentation\x2ddeck-deck.mount`), not `fstab`, because overlayroot turns every `fstab` entry into a read-only RAM overlay. It is checked and repaired by `fsck` first and is only *wanted*, so a damaged one can't block booting; the deck then lands in RAM. Slides survive a reboot, so the last deck is back on screen even when the venue network is down at power-on.
 - **Display:** `presentation-sync.service` syncs and renders the deck. tty1 auto-logs in the `presentation` user, whose `~/.bash_profile` runs `startx` with `sd-card/device/kiosk-session.sh`. That session (re)starts feh through `feh-slideshow.sh` whenever `slide-list.txt` changes or feh dies, so the sync service never needs the display, keeps its hardened unit, and doesn't use `ON_DECK_CHANGED_CMD`. Until a deck exists, the screen shows the hostname and IP addresses. If X crashes, getty logs the user back in and the kiosk restarts.
@@ -118,13 +119,30 @@ Overrides (environment variables when running `docker compose`): `PI_RESOLUTION`
 | What | Command |
 |------|---------|
 | Deck sync / renders | `journalctl -fu presentation-sync` |
+| Name, Wi-Fi, API settings applied | `journalctl -u display-settings` |
 | Kiosk / X session | `cat /var/lib/presentation-deck/xsession.log` |
 | What was flashed | `cat /opt/coolestprojects/presentation/BUILD-INFO`, or `coolestprojects.txt` on the boot partition |
 | First boot (cloud-init) | `sudo cat /var/log/cloud-init-output.log` (gone after the reboot into read-only mode) |
 | Is the root read-only? | `findmnt /` (`overlayroot` when it is) |
 | Restart the display | `sudo systemctl restart getty@tty1` |
 
-Changes over SSH (Wi-Fi with `nmcli`, passwords, updated scripts in `/opt/coolestprojects/presentation/`) only last until the next reboot while the root is read-only. To make one permanent, run `sudo raspi-config nonint disable_overlayfs && sudo reboot`, make the change, then `sudo raspi-config nonint enable_overlayfs && sudo reboot`. Reflashing a fresh image is usually simpler.
+Changes over SSH (passwords, updated scripts in `/opt/coolestprojects/presentation/`) only last until the next reboot while the root is read-only. To make one permanent, run `sudo raspi-config nonint disable_overlayfs && sudo reboot`, make the change, then `sudo raspi-config nonint enable_overlayfs && sudo reboot`. Reflashing a fresh image is usually simpler.
+
+### Changing settings on the day
+
+The card's FAT boot partition (the part a laptop shows, labelled `bootfs`) holds **`display-settings.txt`**, which the Pi reads at **every** boot. To move a display to another network, rename it or point it at another API: shut it down, edit that file on any computer with a plain-text editor, put the card back and power on. Windows may offer to format the card's other partitions: always say no.
+
+| Setting | Meaning |
+|---------|---------|
+| `HOSTNAME` | Network name, reachable as `<HOSTNAME>.local`. Lowercase letters, digits, dashes. |
+| `WIFI_SSID`, `WIFI_PASSWORD` | Wi-Fi; empty SSID = Ethernet only, empty password = open network |
+| `WIFI_HIDDEN`, `WIFI_COUNTRY` | `yes` for a hidden network; two-letter country code |
+| `WIFI2_SSID`, `WIFI2_PASSWORD` | Optional second network, tried after the first |
+| `PRESENTATION_API_URL`, `PRESENTATION_USER`, `PRESENTATION_PASSWORD` | API login; empty = the value built into the card |
+
+The format is `NAME=value`, one per line, no quotes needed; lines starting with `#` are comments, and Windows line endings are fine. `sd-card/device/display-settings.sh` parses it (it is never executed as a script) and writes nothing to the OS: the Wi-Fi connections go to NetworkManager's in-memory `/run/NetworkManager/system-connections/`, the API settings to `/run/display-settings/presentation-sync.env` (read by `presentation-sync.service` after `/etc/presentation-sync.env`, so they win), and the name to `/etc/hostname` and `/etc/hosts`, which the read-only root keeps in RAM. So the file is the single source of truth, and an edit takes effect on the next boot. A setting it can't use (bad name, Wi-Fi password under 8 characters, ...) is skipped and logged: `journalctl -u display-settings` over Ethernet.
+
+Unlike the first-boot secrets, this file stays on the card in plain text, so treat the card like the passwords on it. On the Pi itself only root can read the boot partition.
 
 ## Out of scope / unknowns
 

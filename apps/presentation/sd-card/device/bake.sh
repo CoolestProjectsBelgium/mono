@@ -10,6 +10,8 @@
 #     writes go to RAM; see the first-boot runcmd in build-image.sh)
 #   - the 'presentation' user, presentation-sync.service, tty1 autologin
 #     into the kiosk X session (kiosk-session.sh)
+#   - display-settings.service: name, Wi-Fi and API login from
+#     /boot/firmware/display-settings.txt on every boot
 #   - mounts: boot partition read-only, the 'slides' partition (p3, created
 #     by build-image.sh) at the deck directory
 #
@@ -108,7 +110,7 @@ done
 log "Installing the presentation scripts to ${APP_DIR}"
 install -d -m 755 "$APP_DIR"
 install -m 755 "$STAGE"/*.sh "$APP_DIR/"
-install -m 644 "$STAGE"/presentation-sync.service "$STAGE"/BUILD-INFO "$APP_DIR/"
+install -m 644 "$STAGE"/presentation-sync.service "$STAGE"/display-settings.service "$STAGE"/BUILD-INFO "$APP_DIR/"
 rm -f "${APP_DIR}/bake.sh"
 
 log "Creating the 'presentation' user"
@@ -128,10 +130,17 @@ cat > /etc/systemd/system/presentation-sync.service.d/sd-card-image.conf <<'EOF'
 # the deck lives on its own partition (the root is read-only). Wants, not
 # Requires: if that partition is unusable, the deck goes to RAM instead.
 [Unit]
-After=cloud-config.service var-lib-presentation\x2ddeck-deck.mount
+After=cloud-config.service display-settings.service var-lib-presentation\x2ddeck-deck.mount
 Wants=var-lib-presentation\x2ddeck-deck.mount
+
+# API URL/login from display-settings.txt on the boot partition, if set
+# there (written every boot by display-settings.service); later file wins.
+[Service]
+EnvironmentFile=-/run/display-settings/presentation-sync.env
 EOF
-systemctl enable presentation-sync.service ssh.service
+# Name, Wi-Fi and API login from /boot/firmware/display-settings.txt, every boot.
+install -m 644 "$STAGE"/display-settings.service /etc/systemd/system/
+systemctl enable display-settings.service presentation-sync.service ssh.service
 # Raspberry Pi's interactive first-boot user wizard: cloud-init creates the
 # users here (its Raspberry Pi OS support masks this too; belt and braces).
 systemctl mask userconfig.service
@@ -161,8 +170,9 @@ chown presentation:presentation "${DECK_HOME}/.bash_profile"
 
 log "Mounts and logging for a read-only root"
 # Boot partition read-only (remounted rw only by the first boot and by
-# raspi-config when toggling the overlay).
-sed -i -E 's|^(\S+\s+/boot/firmware\s+vfat\s+)defaults(\s)|\1defaults,ro\2|' /etc/fstab
+# raspi-config when toggling the overlay), and readable by root only: it
+# holds display-settings.txt with the Wi-Fi and API passwords.
+sed -i -E 's|^(\S+\s+/boot/firmware\s+vfat\s+)defaults(\s)|\1defaults,ro,fmask=0077,dmask=0077\2|' /etc/fstab
 # The slides partition (p3) at the deck directory, writable even under the
 # read-only root: a systemd mount unit, NOT an fstab line -- overlayroot
 # rewrites every fstab entry to read-only + RAM overlay (its default
