@@ -129,8 +129,24 @@ add_wifi 1 "${cfg[WIFI_SSID]:-}" "${cfg[WIFI_PASSWORD]:-}" "$hidden" 20
 add_wifi 2 "${cfg[WIFI2_SSID]:-}" "${cfg[WIFI2_PASSWORD]:-}" no 10
 
 if ((${#added[@]})); then
-  # Wi-Fi is soft-blocked until a country is set; the country is set above
-  # or on the kernel command line.
+  # Raspberry Pi OS keeps Wi-Fi switched off until a country is set (the
+  # country is set above or on the kernel command line): NetworkManager's
+  # saved radio switch (it soft-blocks the radio at start when it says false)
+  # and systemd's saved rfkill state. raspi-config's country setting flips
+  # all three; do the same before NetworkManager starts. bake.sh already
+  # switched them on in the image; this keeps a card working whatever was
+  # saved since. Written only when they differ (SD wear on a writable root).
+  nm_state=/var/lib/NetworkManager/NetworkManager.state
+  if [[ ! -f "$nm_state" ]]; then
+    printf '[main]\nWirelessEnabled=true\n' >"$nm_state"
+  elif grep -q '^WirelessEnabled=' "$nm_state"; then
+    grep -q -x 'WirelessEnabled=true' "$nm_state" || sed -i 's/^WirelessEnabled=.*/WirelessEnabled=true/' "$nm_state"
+  else
+    sed -i 's/^\[main\]$/[main]\nWirelessEnabled=true/' "$nm_state"
+  fi
+  for saved in /var/lib/systemd/rfkill/*:wlan; do
+    [[ -e "$saved" && "$(cat "$saved")" != 0 ]] && echo 0 >"$saved"
+  done
   rfkill unblock wifi 2>/dev/null || true
 fi
 

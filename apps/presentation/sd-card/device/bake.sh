@@ -147,6 +147,27 @@ systemctl mask userconfig.service
 # Nothing to update on a read-only root; skip the daily apt/man-db jobs.
 systemctl disable apt-daily.timer apt-daily-upgrade.timer man-db.timer
 
+log "Switching Wi-Fi on"
+# Raspberry Pi OS ships Wi-Fi switched off until raspi-config sets a country:
+# NetworkManager starts with WirelessEnabled=false and soft-blocks the radio.
+# The card sets the country itself (cmdline.txt, display-settings.txt), so
+# switch it on here, in the image. On the read-only root `nmcli radio wifi
+# on` over SSH would only last until the next reboot. (display-settings.sh
+# re-checks this on every boot.)
+NM_STATE=/var/lib/NetworkManager/NetworkManager.state
+if [[ ! -f "$NM_STATE" ]]; then
+  install -d /var/lib/NetworkManager
+  printf '[main]\nWirelessEnabled=true\n' >"$NM_STATE"
+elif grep -q '^WirelessEnabled=' "$NM_STATE"; then
+  sed -i 's/^WirelessEnabled=.*/WirelessEnabled=true/' "$NM_STATE"
+else
+  sed -i 's/^\[main\]$/[main]\nWirelessEnabled=true/' "$NM_STATE"
+fi
+for saved in /var/lib/systemd/rfkill/*:wlan; do
+  if [[ -e "$saved" ]]; then echo 0 >"$saved"; fi
+done
+grep -q -x 'WirelessEnabled=true' "$NM_STATE" || { log "ERROR: could not switch Wi-Fi on in ${NM_STATE}"; exit 1; }
+
 log "Configuring the kiosk session on tty1"
 # Its own file name on purpose: Raspberry Pi's tools own autologin.conf.
 # Their cloud-init user setup (userconf -> cancel-rename) runs raspi-config's
