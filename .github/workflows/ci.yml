@@ -2,16 +2,21 @@ name: CI
 
 on:
   pull_request:
+  # Every branch, so a push is tested before a pull request exists.
+  # test-env and production are left out: their deploy workflows already run
+  # these checks as their first job (see below).
   push:
-    branches:
-      - main
+    branches-ignore:
+      - test-env
+      - production
   # Lets the deploy workflows run the same checks as a required first job.
   workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # Only supersede runs for pull requests; never cancel checks a deploy waits on.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Supersede runs for pull requests and feature-branch pushes; never cancel
+  # main or checks a deploy waits on.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main') }}
 
 permissions:
   contents: read
