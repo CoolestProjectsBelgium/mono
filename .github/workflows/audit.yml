@@ -1,0 +1,52 @@
+name: Audit
+
+# Dependency audit with its own status badge (README). Runs daily as well as on
+# changes, because new advisories appear without any change in this repo.
+# The same gate also runs inside ci.yml, which the deploy workflows wait on.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - package.json
+      - package-lock.json
+      - '**/package.json'
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      # npm audit reads package-lock.json; no install needed.
+      - name: Write audit report to the job summary
+        run: |
+          {
+            echo '## npm audit'
+            echo
+            echo '```'
+            npm audit || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Same threshold as ci.yml; see docs/dependency-vulnerabilities.md.
+      - name: Fail on critical advisories
+        run: npm audit --audit-level=critical

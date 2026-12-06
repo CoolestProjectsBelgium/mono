@@ -1,5 +1,7 @@
 # Coolest Projects monorepo
 
+[![Audit](https://github.com/CoolestProjectsBelgium/mono/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/CoolestProjectsBelgium/mono/actions/workflows/audit.yml)
+
 Monorepo for the reworked Coolest Projects applications and shared packages.
 
 ## Quick links

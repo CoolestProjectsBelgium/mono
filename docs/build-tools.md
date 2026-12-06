@@ -18,7 +18,8 @@ Pack monorepo apps into the layout Level27 components already expect, rsync them
 | `node build_tools/bin/deploy.mjs --app api --env dev` | Pack and publish one app |
 | `node build_tools/bin/deploy-all.mjs --env dev` | Publish all five test apps (continues on failure) |
 | `node build_tools/bin/deploy-all.mjs --env prod` | Publish all five production apps |
-| `.github/workflows/ci.yml` | Pull requests and pushes to `main`: docs check, lint (api, admin), build and test every workspace, `npm audit --audit-level=critical`. Also runs as the required first job (`needs: ci`) of both deploy workflows, so a red check blocks the deploy |
+| `.github/workflows/ci.yml` | Pull requests and pushes to every branch except `test-env` and `production` (their deploy workflows run it): docs check, lint (api, admin), build and test every workspace, `npm audit --audit-level=critical`. Also runs as the required first job (`needs: ci`) of both deploy workflows, so a red check blocks the deploy |
+| `.github/workflows/audit.yml` | Pushes to `main`, pull requests that change a `package.json` or the lockfile, daily at 05:17 UTC, and **Run workflow**: full `npm audit` report in the job summary, then fails on critical advisories (same gate as `ci.yml`). Drives the **Audit** badge in the root `README.md` |
 | `.github/workflows/deploy-test.yml` | Push to `test-env` or **Run workflow** → `deploy-all --env dev` |
 | `.github/workflows/deploy-prod.yml` | Push to `production` or **Run workflow** → `deploy-all --env prod` |
 | `node build_tools/bin/deploy.mjs --app api --env prod --dry-run` | Print prod targets; no SSH |
