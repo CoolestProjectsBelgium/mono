@@ -11,12 +11,21 @@ import { TokensService } from '../tokens/tokens.service';
 import { MailerService } from '../mailer/mailer.service';
 import { User, Registration } from '@coolestprojects/database';
 import { UserCookieInterceptor } from '../user-cookie.interceptor';
+import { InfoDto } from '../dto/info.dto';
 
 vi.mock('jsonwebtoken', () => ({
   verify: vi.fn(),
 }));
 
 describe('LoginController', () => {
+  const info: InfoDto = {
+    currentEvent: 7,
+    language: 'en',
+    current: true,
+    closed: false,
+    registrationOpen: true,
+    projectClosed: false,
+  };
   let controller: LoginController;
   const registrationService = {
     activateRegistration: vi.fn(),
@@ -101,8 +110,13 @@ describe('LoginController', () => {
     const user = { id: 3, email: 'user@example.com', language: 'en' };
     userModel.findOne.mockResolvedValue(user);
 
-    const result = await controller.mailToken({ email: 'user@example.com' });
+    const result = await controller.mailToken(info, {
+      email: 'user@example.com',
+    });
 
+    expect(userModel.findOne).toHaveBeenCalledWith({
+      where: { email: 'user@example.com', eventId: 7 },
+    });
     expect(mailerService.loginMail).toHaveBeenCalledWith(user, 'login-jwt');
     expect(result.language).toBe('en');
   });

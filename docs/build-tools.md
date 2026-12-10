@@ -91,6 +91,7 @@ Skip migrations and views: `deploy.mjs --skip-views`.
 | Migration | What it does |
 |-----------|--------------|
 | `2026-11-27-drop-render-caches.cjs` | Drops `CertificateRenders` and `PresentationRenders` (Puppeteer render caches; their foreign keys with no `ON DELETE` would block deleting projects, users and events). Deletes the cached `slide-<id>[-<n>]-<W>x<H>.png` and `certificate-<project>-<user>.pdf` files; slide backdrops and `assets/` stay. |
+| `2026-12-10-email-event-composite-unique.cjs` | Replaces the old email-only unique indexes `Users.email-event-unique-user` and `Registrations.email-event-unique` with `(eventId, email)` composites (sync keeps an existing index with the same name unchanged). |
 
 ### Apps
 

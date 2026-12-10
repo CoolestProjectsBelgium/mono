@@ -22,6 +22,8 @@ import { User, Registration } from '@coolestprojects/database';
 import { LoginActivateDto } from '../dto/login-activate.dto';
 import { LoginDto } from '../dto/login.dto';
 import { LoginMailDto } from '../dto/logon-mail.dto';
+import { InfoDto } from '../dto/info.dto';
+import { Info } from '../info.decorator';
 import { RegistrationService } from '../registration/registration.service';
 import { TokensService } from '../tokens/tokens.service';
 import { MailerService } from '../mailer/mailer.service';
@@ -120,9 +122,12 @@ export class LoginController {
   // tighter than the module default (see security-assessment-2026-09.md H1).
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  async mailToken(@Body() loginMailDto: LoginMailDto): Promise<LoginDto> {
+  async mailToken(
+    @Info() info: InfoDto,
+    @Body() loginMailDto: LoginMailDto,
+  ): Promise<LoginDto> {
     const user = await this.userModel.findOne({
-      where: { email: loginMailDto.email },
+      where: { eventId: info.currentEvent, email: loginMailDto.email },
     });
 
     if (user) {
@@ -135,7 +140,7 @@ export class LoginController {
     }
 
     const registration = await this.registrationModel.findOne({
-      where: { email: loginMailDto.email },
+      where: { eventId: info.currentEvent, email: loginMailDto.email },
       order: [['id', 'DESC']],
     });
 
