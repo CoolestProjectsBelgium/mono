@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsString } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { ParticipantDto } from './participant.dto';
 import { AttachmentDto } from './attachment.dto';
 
@@ -10,14 +10,17 @@ export class OwnProjectDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   project_name!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(4000)
   project_descr!: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   project_type!: string;
 
   @ApiProperty({ enum: ['nl', 'fr', 'en'] })

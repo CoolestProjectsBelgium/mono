@@ -127,7 +127,7 @@ export function createOwnProjectSchema() {
   return z.object({
     project_name: z.string().min(1).max(100),
     project_descr: z.string().min(1).max(4000),
-    project_type: z.string().min(1),
+    project_type: z.string().min(1).max(100),
     project_lang: z.enum(['nl', 'fr', 'en']),
   })
 }

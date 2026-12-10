@@ -35,6 +35,7 @@
             :value="modelValue.project_type"
             :class="inputClass"
             rows="3"
+            maxlength="100"
             :aria-invalid="ariaInvalid"
             :aria-describedby="ariaDescribedby"
             @input="onTextInput('project_type', $event)"
