@@ -140,7 +140,7 @@ export class LoginController {
     }
 
     const registration = await this.registrationModel.findOne({
-      where: { eventId: info.currentEvent, email: loginMailDto.email},
+      where: { eventId: info.currentEvent, email: loginMailDto.email },
       order: [['id', 'DESC']],
     });
 
