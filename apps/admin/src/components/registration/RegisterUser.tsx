@@ -508,6 +508,7 @@ const RegisterUser: React.FC<ActionProps> = ({ resource, action }) => {
             <Input
               id="projectName"
               value={projectName}
+              maxLength={100}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setProjectName(e.target.value)
               }
@@ -518,6 +519,7 @@ const RegisterUser: React.FC<ActionProps> = ({ resource, action }) => {
             <Input
               id="projectDescr"
               value={projectDescr}
+              maxLength={4000}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setProjectDescr(e.target.value)
               }
@@ -528,6 +530,7 @@ const RegisterUser: React.FC<ActionProps> = ({ resource, action }) => {
             <Input
               id="projectType"
               value={projectType}
+              maxLength={100}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setProjectType(e.target.value)
               }
