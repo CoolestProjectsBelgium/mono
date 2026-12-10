@@ -7,14 +7,21 @@ import {
   Length,
   DataType,
   IsEmail,
-  Index,
 } from 'sequelize-typescript';
 import { Question } from './question.model';
 import { QuestionRegistration } from './question_registration.model';
 import { Tshirt } from './tshirt.model';
 import { BaseEventModel } from './base_event.model';
 
-@Table
+@Table({
+  indexes: [
+    {
+      name: 'email-event-unique',
+      unique: true,
+      fields: ['eventId', 'email'],
+    },
+  ],
+})
 export class Registration extends BaseEventModel {
   @ForeignKey(() => Tshirt)
   @Column
@@ -46,7 +53,6 @@ export class Registration extends BaseEventModel {
   box_number!: string;
 
   @IsEmail
-  @Index({ name: 'email-event-unique', unique: true })
   @Column(DataType.STRING(254))
   email!: string;
 
