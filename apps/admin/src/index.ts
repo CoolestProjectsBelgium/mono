@@ -698,9 +698,11 @@ const start = async () => {
       // 'perRecord' is one slide per visible (table-assigned) project,
       // 'projects' + 'single' is one overview slide listing them all,
       // 'none' is a static/custom slide (title is admin-facing only).
-      // `imagePath` (optional static art for a 'none' slide) is uploaded via
-      // `POST /admin/presentation-slides/:id/image`, not through this form —
-      // it's a plain filename on disk, no dedicated upload widget yet.
+      // `imagePath` (the slide's background image) is picked from this
+      // event's presentation assets (upload them on the Presentation assets
+      // page), stored as `assets/<filename>` relative to the event's
+      // presentation folder. `POST /admin/presentation-slides/:id/image`
+      // still uploads an image for one slide alone.
       {
         resource: sequelize.models.PresentationSlide,
         features: [auditLog()],
@@ -710,7 +712,9 @@ const start = async () => {
             eventId: { isVisible: false },
             body: { type: 'textarea', props: { rows: 12 } },
             imagePath: {
+              label: 'Background image',
               isVisible: { list: false, filter: false, show: true, edit: true },
+              components: { edit: Components.PresentationImageSelect },
             },
           },
           actions: {
