@@ -29,7 +29,7 @@ Not proxied by the Dev Container and has no local URL — there is nothing here 
 
 ## Deck sync script
 
-`sync-deck.sh` is a dependency-light bash script (`curl` + `jq` + `chromium`) meant to run directly on a Raspberry Pi, not in this monorepo's dev container. It polls `GET /presentation`'s per-slide + rollup hashes to decide what changed, downloads only the slides whose hash differs (delta mode) as HTML (`GET /presentation/:key/html`), **renders each one to a PNG on the device** (`chromium --headless --screenshot` at `PRESENTATION_RESOLUTION`), atomically replaces each image on disk, prunes files for slides no longer in the deck, and writes a `manifest.json` a display client can read for order/timing.
+`sync-deck.sh` is a dependency-light bash script (`curl` + `jq` + `chromium`) meant to run directly on a Raspberry Pi, not in this monorepo's dev container. It polls `GET /presentation`'s per-slide + rollup hashes to decide what changed, downloads only the slides whose hash differs (delta mode) as HTML (`GET /presentation/:key/html`), **renders each one to a PNG on the device** (`chromium --headless --screenshot` at `PRESENTATION_RESOLUTION`), atomically replaces each image on disk, prunes files for slides no longer in the deck, and writes a `manifest.json` a display client can read for order/timing. After every pass it also writes `status.json` (API URL, user, resolution, whether the deck call and the heartbeat worked, and the HTTP status or curl error when not; never the password), which the kiosk's waiting screen shows.
 
 **Local rendering.** Install with `sudo apt install curl jq chromium fonts-liberation` (`chromium-browser` on Bullseye or older; the script finds either, or set `RENDER_CMD`). Slides render one at a time, only when they changed; speed doesn't matter (a Pi 2 may take several seconds per slide), so the only guard is a generous per-slide `timeout` (`RENDER_TIMEOUT_SECONDS`, default 300) that kills a hung browser so it can't block the loop. Each render uses a throwaway Chromium profile under `OUTPUT_DIR/.tmp`, so it never clashes with a browser already running on the device. A slide whose download **or** render fails keeps its previous PNG on screen, its manifest hash stays stale, and the pass reports failure (normal backoff + retry) — the screen never shows a half-written or missing slide. `RENDER_EXTRA_ARGS` passes extra Chromium flags (e.g. `--no-sandbox` when running as root, or if Chromium's sandbox can't start under the systemd unit). **Fonts**: slides default to Arial, which Raspberry Pi OS doesn't ship — `fonts-liberation` is metric-compatible. A template that names another typeface renders with whatever the device has installed, so install that font's package on every Pi (presentation assets accept images only, so fonts can't be embedded that way); a web font `@import`ed over `https:` also works, but only if the Pi is online at render time.
 
@@ -113,7 +113,7 @@ Overrides (environment variables when running `docker compose`): `PI_RESOLUTION`
 - **Settings:** `display-settings.service` applies `display-settings.txt`, before the network starts (next section).
 - **Read-only system:** the root filesystem is read-only, and all writes go to a RAM overlay that is gone after a reboot, so a power cut can't corrupt the card.
 - **Slides:** the only thing written to the card is the deck, on the `slides` partition mounted at `/var/lib/presentation-deck/deck`. It is mounted by a systemd mount unit (`var-lib-presentation\x2ddeck-deck.mount`), not `fstab`, because overlayroot turns every `fstab` entry into a read-only RAM overlay. It is checked and repaired by `fsck` first and is only *wanted*, so a damaged one can't block booting; the deck then lands in RAM. Slides survive a reboot, so the last deck is back on screen even when the venue network is down at power-on.
-- **Display:** `presentation-sync.service` syncs and renders the deck. tty1 auto-logs in the `presentation` user, whose `~/.bash_profile` runs `startx` with `sd-card/device/kiosk-session.sh`. That session (re)starts feh through `feh-slideshow.sh` whenever `slide-list.txt` changes or feh dies, so the sync service never needs the display, keeps its hardened unit, and doesn't use `ON_DECK_CHANGED_CMD`. Until a deck exists, the screen shows the hostname and IP addresses. If X crashes, getty logs the user back in and the kiosk restarts.
+- **Display:** `presentation-sync.service` syncs and renders the deck. tty1 auto-logs in the `presentation` user, whose `~/.bash_profile` runs `startx` with `sd-card/device/kiosk-session.sh`. That session (re)starts feh through `feh-slideshow.sh` whenever `slide-list.txt` changes or feh dies, so the sync service never needs the display, keeps its hardened unit, and doesn't use `ON_DECK_CHANGED_CMD`. Until a deck exists, the screen shows the hostname and IP addresses plus the sync service's last `status.json`: API endpoint, user, resolution, and whether loading the deck and the check-in worked (e.g. `HTTP 401: user or password rejected`, `Could not resolve host`). It is re-rendered only when that status changes. `feh-slideshow.sh` hands feh a private copy of the list (`FEH_LIST_FILE`), because feh writes its `--filelist` back when it exits; given `slide-list.txt` itself, that overwrote a new deck with the old list and changed the file on every exit, so the kiosk restarted feh in an endless loop (a black screen). `sync-deck.sh` also rewrites a `slide-list.txt` that no longer matches the deck, even when the deck is unchanged. If X crashes, getty logs the user back in and the kiosk restarts.
 
 **Checking a device over SSH:** `ssh <ADMIN_USER>@<hostname>.local` (or the IP shown on the waiting screen), then:
 
@@ -128,6 +128,68 @@ Overrides (environment variables when running `docker compose`): `PI_RESOLUTION`
 | Restart the display | `sudo systemctl restart getty@tty1` |
 
 Changes over SSH (passwords, updated scripts in `/opt/coolestprojects/presentation/`) only last until the next reboot while the root is read-only. To make one permanent, run `sudo raspi-config nonint disable_overlayfs && sudo reboot`, make the change, then `sudo raspi-config nonint enable_overlayfs && sudo reboot`. Reflashing a fresh image is usually simpler.
+
+### Diagnosing a display during the event
+
+**1. Read the screen first.**
+
+| Screen | Meaning | Next step |
+|--------|---------|-----------|
+| Teal *Waiting for slides…* | No deck on the card yet. The table under the IP address is the sync service's last report (see step 3) | Fix what the yellow rows say |
+| Teal screen, *no report yet* | `presentation-sync` hasn't finished a pass | `journalctl -fu presentation-sync` |
+| Slides, but old ones | The last synced deck is shown while the API can't be reached; it updates on its own once it can | Step 3 |
+| Black screen | X runs but feh shows nothing, or keeps restarting | Step 4 |
+| Text console / login prompt | The kiosk session didn't start | `sudo systemctl restart getty@tty1`, then the X session log in the table above |
+
+**2. Find and log in to the Pi.** You need a laptop on the same network as the display (the venue Wi-Fi, or the hotspot it uses).
+
+- The waiting screen shows `<hostname> · <IP>`.
+- Otherwise use `<HOSTNAME>.local` (from `display-settings.txt`; the image's default is `display`): `ping display.local`.
+- If mDNS doesn't work on that network, look for the hostname in the router's or hotspot's list of connected devices, or look for a Raspberry Pi MAC prefix (`2c:cf:67`, `d8:3a:dd`, `dc:a6:32`, `e4:5f:01`, `b8:27:eb`) in `ip neigh`. A hotspot running on another Pi carries the same prefix, so check what answers: `ssh -v` shows `Debian` on a display and something else on most other devices.
+- With a keyboard on the Pi, `Ctrl+Alt+F2` gives a login prompt: log in as the admin user and run `hostname -I`. `Ctrl+Alt+F1` goes back to the slides.
+
+Then `ssh <ADMIN_USER>@<ip or hostname.local>`, using a key from `SSH_AUTHORIZED_KEYS` or `ADMIN_PASSWORD`.
+
+**3. Check the sync status.** `sync-deck.sh` writes the outcome of every pass to `status.json`, the same report the waiting screen shows:
+
+```bash
+jq . /var/lib/presentation-deck/deck/status.json
+```
+
+`apiUrl` and `user` are what the device actually uses (after `display-settings.txt`), `deck` is the result of loading the deck, `heartbeat` is the check-in, and `checkedAt` is the last pass (every `POLL_INTERVAL_SECONDS`, longer while it backs off after failures).
+
+| Message | Likely cause |
+|---------|--------------|
+| `HTTP 401: user or password rejected` | Wrong `PRESENTATION_USER` / `PRESENTATION_PASSWORD`, or no `presentation` account on that API |
+| `HTTP 404: wrong API URL?` | `PRESENTATION_API_URL` doesn't end in `/presentation`, or points at the wrong host |
+| `HTTP 403: forbidden` on the check-in only | That API predates the CSRF exemption for `POST /presentation/heartbeat`: deploy a newer API. Slides still sync |
+| `Could not resolve host`, `Failed to connect`, timeouts | No network or no DNS: `nmcli -t -f DEVICE,STATE dev`, `nmcli radio wifi`, and the Wi-Fi rows of `display-settings.txt` |
+| SSL certificate errors | The Pi's clock is wrong (`date`) or the API's certificate isn't trusted |
+| `N slide(s) failed to download or render` | `journalctl -u presentation-sync -n 50` shows which slide and why |
+
+**Check-ins in the admin.** A working heartbeat updates the device's row under **Presentation → Presentation check-ins** in the admin of the API it talks to (`apiUrl`). A display pointed at the test API never shows up in your local Dev Container's admin, and the other way round.
+
+**4. Black screen or wrong slides.** Compare what is synced with what feh is given:
+
+```bash
+cd /var/lib/presentation-deck/deck
+jq -r '.slides[].key' manifest.json          # the synced deck
+uniq -c slide-list.txt                       # what the kiosk plays
+ls -l *.png                                  # rendered slides
+ps -o etime=,args= -C feh                    # feh's age: should keep growing
+grep -c 'Showing deck' ../xsession.log       # feh (re)starts since boot
+```
+
+Every file in `slide-list.txt` should exist and belong to a slide in the manifest. If feh is never more than a few seconds old and the restart count keeps rising, the kiosk is in a restart loop. That happens with a `feh-slideshow.sh` older than the private-filelist fix in this repo: update the scripts (below) or reflash.
+
+**5. Quick fixes.** They last until the next reboot, see above.
+
+| Fix | Command |
+|-----|---------|
+| Sync now (and repair `slide-list.txt`) | `sudo systemctl restart presentation-sync` |
+| Restart the display | `sudo systemctl restart getty@tty1` |
+| Re-render every slide | `sudo rm /var/lib/presentation-deck/deck/manifest.json && sudo systemctl restart presentation-sync` (slow on older Pis) |
+| Use newer scripts from the repo | From `apps/presentation/`: `scp sync-deck.sh feh-slideshow.sh sd-card/device/kiosk-session.sh <ADMIN_USER>@<pi>:/tmp/`, then on the Pi `sudo install -m 755 /tmp/sync-deck.sh /tmp/feh-slideshow.sh /tmp/kiosk-session.sh /opt/coolestprojects/presentation/` and restart the sync (and the display, for `kiosk-session.sh`) |
 
 ### Changing settings on the day
 

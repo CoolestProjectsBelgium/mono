@@ -40,3 +40,11 @@ test('Authenticate enforces 2FA without leaking a password oracle', () => {
     /verify\(\{ secret: account\.twoFactorSecret, token: totpToken \}\)/,
   );
 });
+
+test('Authenticate stores the selected event as a number, like record eventIds', () => {
+  const authenticatePath = fileURLToPath(
+    new URL('./authenticate.ts', import.meta.url),
+  );
+  const source = readFileSync(authenticatePath, 'utf8');
+  assert.match(source, /Number\(fields\.event\)/);
+});

@@ -85,6 +85,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="${OUTPUT_DIR:-${SCRIPT_DIR}/deck}"
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-60}"
 MANIFEST_FILE="${OUTPUT_DIR}/manifest.json"
+# Outcome of the last pass (endpoint, user, errors; never the password), for
+# a display to show while it has no slides yet: see kiosk-session.sh.
+STATUS_FILE="${OUTPUT_DIR}/status.json"
+CURL_ERROR_FILE="${OUTPUT_DIR}/.tmp/curl-error"
 TMP_DIR="${OUTPUT_DIR}/.tmp"
 
 SLIDE_LIST_FILE="${SLIDE_LIST_FILE:-}"
@@ -210,6 +214,36 @@ render_slide() {
   return 1
 }
 
+# Runs curl, still logging its errors, and keeps the last one in
+# CURL_ERROR_FILE: api_get runs in a $(...) subshell, so a variable would
+# not reach status.json.
+api_curl() {
+  local rc=0
+  curl "${CURL_OPTS[@]}" --user "${PRESENTATION_USER}:${PRESENTATION_PASSWORD}" "$@" 2>"${CURL_ERROR_FILE}.new" || rc=$?
+  if [[ -s "${CURL_ERROR_FILE}.new" ]]; then
+    cat "${CURL_ERROR_FILE}.new" >&2
+    tail -n 1 "${CURL_ERROR_FILE}.new" > "$CURL_ERROR_FILE"
+  fi
+  rm -f "${CURL_ERROR_FILE}.new"
+  return "$rc"
+}
+
+# The last curl error as a short, readable reason.
+last_curl_error() {
+  local error code
+  error="$(sed 's/^curl: ([0-9]*) //' "$CURL_ERROR_FILE" 2>/dev/null || true)"
+  if [[ "$error" =~ returned\ error:\ ([0-9]{3}) ]]; then
+    code="${BASH_REMATCH[1]}"
+    case "$code" in
+      401) error="HTTP 401: user or password rejected" ;;
+      403) error="HTTP 403: forbidden" ;;
+      404) error="HTTP 404: wrong API URL?" ;;
+      *) error="HTTP ${code}" ;;
+    esac
+  fi
+  printf '%s' "${error:-unknown error}"
+}
+
 api_get() {
   # $1 = path relative to PRESENTATION_API_URL (may be empty for the list
   # endpoint itself), written to stdout. Covers both the list call and the
@@ -219,14 +253,14 @@ api_get() {
   local url="${PRESENTATION_API_URL%/}"
   [[ -n "$path" ]] && url="${url}/${path}"
   [[ -n "$PRESENTATION_RESOLUTION" ]] && url="${url}?resolution=${PRESENTATION_RESOLUTION}"
-  curl "${CURL_OPTS[@]}" --user "${PRESENTATION_USER}:${PRESENTATION_PASSWORD}" "$url"
+  api_curl "$url"
 }
 
 api_post() {
   # $1 = path relative to PRESENTATION_API_URL
   local path="$1"
   local url="${PRESENTATION_API_URL%/}/${path}"
-  curl "${CURL_OPTS[@]}" --user "${PRESENTATION_USER}:${PRESENTATION_PASSWORD}" -X POST "$url"
+  api_curl -X POST "$url"
 }
 
 # Tells the API "this device is alive" so staff can see which Pis are
@@ -235,9 +269,46 @@ api_post() {
 # best-effort: a heartbeat failure is logged but never fails the sync pass
 # or triggers the outer backoff — the deck sync itself is what matters.
 send_heartbeat() {
-  if ! api_post "heartbeat" >/dev/null; then
+  if api_post "heartbeat" >/dev/null; then
+    STATUS_HEARTBEAT="ok"
+  else
+    STATUS_HEARTBEAT="failed ($(last_curl_error))"
     log "Heartbeat call failed (non-fatal) — will retry next pass"
   fi
+}
+
+STATUS_HEARTBEAT=""
+STATUS_DECK=""
+
+# Best-effort: a failure here never fails the pass.
+write_status() {
+  local slides
+  slides=$(jq '.slides | length' "$MANIFEST_FILE" 2>/dev/null || echo 0)
+  jq -n \
+    --arg checkedAt "$(date -Iseconds)" \
+    --arg apiUrl "$PRESENTATION_API_URL" \
+    --arg user "$PRESENTATION_USER" \
+    --arg resolution "${PRESENTATION_RESOLUTION:-server default}" \
+    --arg ok "$1" \
+    --arg deck "$STATUS_DECK" \
+    --arg heartbeat "$STATUS_HEARTBEAT" \
+    --argjson slides "${slides:-0}" \
+    '{checkedAt: $checkedAt, apiUrl: $apiUrl, user: $user, resolution: $resolution,
+      ok: ($ok == "0"), deck: $deck, heartbeat: $heartbeat, slidesOnDisk: $slides}' \
+    > "${STATUS_FILE}.tmp" 2>/dev/null &&
+    mv -f "${STATUS_FILE}.tmp" "$STATUS_FILE" ||
+    log "Could not write ${STATUS_FILE} (non-fatal)"
+}
+
+# One sync pass plus its status.json.
+sync_pass() {
+  local rc=0
+  STATUS_HEARTBEAT=""
+  STATUS_DECK=""
+  rm -f "$CURL_ERROR_FILE"
+  sync_once || rc=$?
+  write_status "$rc"
+  return "$rc"
 }
 
 # Slide keys are already filesystem-safe (`slide-<id>` / `slide-<id>-<id>`)
@@ -271,6 +342,12 @@ write_slide_list() {
     done
   done < <(jq -r '.slides[] | [.key, .time] | @tsv' <<<"$list_json")
 
+  # Only replace it when it differs: display watchers (kiosk-session.sh)
+  # restart the slideshow whenever the file changes.
+  if [[ -f "$SLIDE_LIST_FILE" ]] && cmp -s "$tmp_list" "$SLIDE_LIST_FILE"; then
+    rm -f "$tmp_list"
+    return 1
+  fi
   mv -f "$tmp_list" "$SLIDE_LIST_FILE"
 }
 
@@ -281,6 +358,7 @@ sync_once() {
 
   local list_json
   if ! list_json=$(api_get ""); then
+    STATUS_DECK="could not load the deck ($(last_curl_error))"
     log "Could not reach the presentation API (offline or unreachable) — will retry next pass"
     return 1
   fi
@@ -295,6 +373,12 @@ sync_once() {
 
   if [[ -n "$deck_hash" && "$deck_hash" == "$previous_deck_hash" ]]; then
     log "Deck unchanged (hash ${deck_hash}) — nothing to sync"
+    # Still repair a filelist that no longer matches the deck (an older
+    # feh-slideshow.sh let feh write its stale list back over it).
+    if [[ -n "$SLIDE_LIST_FILE" ]] && write_slide_list "$list_json"; then
+      log "Slide list did not match the deck — rewrote ${SLIDE_LIST_FILE}"
+    fi
+    STATUS_DECK="up to date"
     return 0
   fi
 
@@ -354,6 +438,7 @@ sync_once() {
 
   if (( failed > 0 )); then
     log "Sync pass incomplete: ${updated} updated, ${skipped} unchanged, ${failed} failed, ${removed} removed"
+    STATUS_DECK="${failed} slide(s) failed to download or render, see journalctl -u presentation-sync"
     return 1
   fi
 
@@ -365,12 +450,13 @@ sync_once() {
   mv -f "${MANIFEST_FILE}.tmp" "$MANIFEST_FILE"
 
   log "Sync pass complete: ${updated} updated, ${skipped} unchanged, ${removed} removed"
+  STATUS_DECK="synced"
 
   # Reaching here means the rollup hash differed from last time (the
   # early-return above caught the truly-unchanged case) — so even a pass
   # with 0 downloads (e.g. just a reorder) still needs a fresh slide list.
   if [[ -n "$SLIDE_LIST_FILE" ]]; then
-    write_slide_list "$list_json"
+    write_slide_list "$list_json" || true
   fi
 
   if [[ -n "$ON_DECK_CHANGED_CMD" ]]; then
@@ -391,7 +477,7 @@ run_loop() {
   local max_backoff=$(( POLL_INTERVAL_SECONDS * 10 ))
 
   while true; do
-    if sync_once; then
+    if sync_pass; then
       backoff="$POLL_INTERVAL_SECONDS"
     else
       backoff=$(( backoff * 2 ))
@@ -407,7 +493,7 @@ main() {
   require_env
 
   if [[ "${1:-}" == "--once" ]]; then
-    sync_once
+    sync_pass
     exit $?
   fi
 

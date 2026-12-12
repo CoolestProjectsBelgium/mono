@@ -5,7 +5,7 @@ import AdminJSExpress from '@adminjs/express';
 import passwordsFeature from '@adminjs/passwords';
 import * as AdminJSSequelize from '@adminjs/sequelize';
 import { Account, type Event as EventModel } from '@coolestprojects/database';
-import AdminJS from 'adminjs';
+import AdminJS, { NotFoundError, type ActionContext } from 'adminjs';
 import connectSessionSequelize from 'connect-session-sequelize';
 import express from 'express';
 import session from 'express-session';
@@ -34,6 +34,7 @@ import {
 } from './components/two-factor/actions.js';
 import { sequelize } from './database.js';
 import type { AdminUser } from './admin-types.js';
+import { presentationEditUrl } from './components/presentation/slide-key.js';
 import {
   exportAllResource,
   userProjectSummaryResource,
@@ -719,6 +720,30 @@ const start = async () => {
             edit: { isAccessible: canAccessResourceFieldFilter('eventId') },
             show: { isAccessible: canAccessResourceFieldFilter('eventId') },
             delete: { isAccessible: canAccessResourceFieldFilter('eventId') },
+            // Opens the Presentation page's editor on this row: same `body`
+            // as the edit form, plus a rendered preview (and project picker
+            // for per-project slides) before saving.
+            editHtml: {
+              actionType: 'record',
+              label: 'Edit HTML',
+              icon: 'Code',
+              component: false,
+              isAccessible: canAccessResourceFieldFilter('eventId'),
+              handler: async (
+                _request: unknown,
+                _response: unknown,
+                context: ActionContext,
+              ) => {
+                const { record, currentAdmin } = context;
+                if (!record) {
+                  throw new NotFoundError('Slide not found', 'editHtml');
+                }
+                return {
+                  record: record.toJSON(currentAdmin),
+                  redirectUrl: presentationEditUrl(rootPath, record.id()),
+                };
+              },
+            },
           },
         },
       },
