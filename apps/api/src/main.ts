@@ -9,6 +9,7 @@ import { env } from 'process';
 import { AppModule } from './app.module';
 import { configureSecurity } from './bootstrap-security';
 import { buildAppCookieOptions } from './cookie-options';
+import { isCsrfExempt } from './csrf-exempt';
 import { ConfigService } from '@nestjs/config';
 import { createValidationPipe } from './validation';
 
@@ -89,7 +90,13 @@ async function bootstrap() {
     next();
   });
 
-  app.use(doubleCsrfProtection);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (isCsrfExempt(req)) {
+      next();
+      return;
+    }
+    doubleCsrfProtection(req, res, next);
+  });
 
   if (env.NODE_ENV !== 'production') {
     const document_config = new DocumentBuilder()

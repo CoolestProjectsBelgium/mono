@@ -12,7 +12,9 @@ export const Authenticate = async (
   const fields = (
     context?.req as { fields?: Record<string, string | undefined> } | undefined
   )?.fields;
-  const eventId = fields?.event;
+  // The hidden `event` input arrives as a string; records carry a numeric
+  // eventId, and the access checks compare the two.
+  const eventId = fields?.event ? Number(fields.event) : undefined;
   const totpToken = fields?.totpToken;
 
   // Only admin/super_admin log into AdminJS. jury votes through the voting SPA

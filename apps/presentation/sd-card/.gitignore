@@ -1,0 +1,6 @@
+# Real settings hold passwords; only the example is committed.
+*.env
+!settings.env.example
+# Downloaded base images and built card images.
+cache/
+out/

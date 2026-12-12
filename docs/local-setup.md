@@ -56,6 +56,8 @@ Direct ports (inside/on workspace container):
 | 3004 | Registration |
 | 3005 | Voting |
 
+Optional emulated Raspberry Pi display (compose profile `pi`, started from the host): screen on http://localhost:3008. See [apps/presentation.md](apps/presentation.md).
+
 ## Environment
 
 DB and app secrets are set in `docker-compose.yml` on the `workspace` service (`DB_*`, `JWT_KEY`, `ADMINJS_*`, `VOTING_KEY`, `FILE_*`, etc.). Do not commit production secrets; treat compose values as local-dev only.

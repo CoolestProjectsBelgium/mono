@@ -23,6 +23,11 @@
 #   SLIDE_LIST_FILE     required — same path sync-deck.sh's SLIDE_LIST_FILE writes to
 #   SLIDE_TICK_SECONDS  optional — must match sync-deck.sh's SLIDE_TICK_SECONDS (default: 1)
 #   FEH_PID_FILE        optional — where the running feh's pid is tracked (default: /tmp/presentation-feh.pid)
+#   FEH_LIST_FILE       optional — feh's private copy of the filelist (default: FEH_PID_FILE with
+#                        .filelist instead of .pid). feh writes its --filelist back when it exits,
+#                        so it must never get SLIDE_LIST_FILE itself: that overwrote a fresh deck
+#                        with the old one, and changed the file's mtime on every exit, so a
+#                        watcher restarting feh on change (kiosk-session.sh) looped forever.
 #   DISPLAY             optional — X display to use (default: :0)
 #
 # Requires: feh, and (best-effort, optional) xset
@@ -32,6 +37,7 @@ set -euo pipefail
 : "${SLIDE_LIST_FILE:?SLIDE_LIST_FILE must be set to the filelist sync-deck.sh writes}"
 SLIDE_TICK_SECONDS="${SLIDE_TICK_SECONDS:-1}"
 FEH_PID_FILE="${FEH_PID_FILE:-/tmp/presentation-feh.pid}"
+FEH_LIST_FILE="${FEH_LIST_FILE:-${FEH_PID_FILE%.pid}.filelist}"
 export DISPLAY="${DISPLAY:-:0}"
 
 log() {
@@ -68,10 +74,13 @@ if [[ -f "$FEH_PID_FILE" ]]; then
   fi
 fi
 
+# Copied only after the old feh is gone: it rewrites its list on exit.
+cp -f "$SLIDE_LIST_FILE" "$FEH_LIST_FILE"
+
 log "Starting feh (tick ${SLIDE_TICK_SECONDS}s, filelist ${SLIDE_LIST_FILE})"
 feh --fullscreen --hide-pointer --auto-zoom --borderless \
   --slideshow-delay "$SLIDE_TICK_SECONDS" \
-  --filelist "$SLIDE_LIST_FILE" \
+  --filelist "$FEH_LIST_FILE" \
   >/tmp/presentation-feh.log 2>&1 &
 
 echo $! > "$FEH_PID_FILE"

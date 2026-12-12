@@ -104,6 +104,27 @@ test('canAccessResourceFieldFilter only allows records of the admin event', () =
   assert.equal(access({ currentAdmin: admin, record: { params: {} } }), false);
 });
 
+test('canAccessResourceFieldFilter still matches a session from before eventId was numeric', () => {
+  const access = canAccessResourceFieldFilter('eventId');
+  // Sessions created before Authenticate converted it hold the form's string.
+  const loggedIn = { role: 'admin', eventId: '7' as unknown as number, id: 42 };
+  assert.equal(
+    access({ currentAdmin: loggedIn, record: { params: { eventId: 7 } } }),
+    true,
+  );
+  assert.equal(
+    access({ currentAdmin: loggedIn, record: { params: { eventId: 8 } } }),
+    false,
+  );
+  assert.equal(
+    access({
+      currentAdmin: { role: 'admin', id: 42 },
+      record: { params: { eventId: 7 } },
+    }),
+    false,
+  );
+});
+
 test('canAccessResourceFieldMatch compares a record field with an admin field', () => {
   const access = canAccessResourceFieldMatch('id', 'id');
   assert.equal(

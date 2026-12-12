@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ApiClient } from 'adminjs';
 import {
   Box,
@@ -18,13 +24,17 @@ import type {
   ProjectOption,
 } from './handler.js';
 import { ScaledHtmlFrame } from '../shared/ScaledHtmlFrame.js';
+import {
+  EDIT_SLIDE_QUERY_PARAM,
+  PRESENTATION_SLIDE_RESOURCE_ID,
+  parseSlideKey,
+} from './slide-key.js';
 
 const api = new ApiClient();
 /** Slides are authored on (and the admin is sent) the canonical 1920x1080 canvas. */
 const SLIDE_WIDTH = 1920;
 const SLIDE_HEIGHT = 1080;
 const DEFAULT_SLIDE_SECONDS = 5;
-const PRESENTATION_SLIDE_RESOURCE_ID = 'PresentationSlide';
 
 const Presentation: React.FC = () => {
   const [configs, setConfigs] = useState<PresentationSlideConfig[]>([]);
@@ -52,6 +62,9 @@ const Presentation: React.FC = () => {
     {},
   );
   const [busy, setBusy] = useState(false);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  /** The `?slide=<id>` link (PresentationSlide "Edit HTML" action) opens once. */
+  const slideQueryHandled = useRef(false);
 
   const configOptions = configs.map((config) => ({
     value: String(config.id),
@@ -65,6 +78,95 @@ const Presentation: React.FC = () => {
     activeConfig?.dataSource === 'projects' &&
     activeConfig?.cardinality === 'perRecord';
 
+  const openEditor = useCallback(
+    async (
+      config: PresentationSlideConfig | null,
+      projectId: number | null = null,
+    ) => {
+      setSelectedConfig(
+        config
+          ? {
+              value: String(config.id),
+              label: `${config.title} (#${config.id})`,
+            }
+          : null,
+      );
+      setSelectedProjectId(null);
+      setPreviewHtml(null);
+      setProjectOptions([]);
+      setError(null);
+      setDraftBody(config?.body ?? '');
+
+      if (
+        config &&
+        config.dataSource === 'projects' &&
+        config.cardinality === 'perRecord'
+      ) {
+        setBusy(true);
+        try {
+          const response = await api.getPage({
+            pageName: 'Presentation',
+            method: 'post',
+            data: { action: 'load-projects' },
+          });
+          const data = response.data as PresentationPageData;
+          const options = data.projectOptions ?? [];
+          setProjectOptions(options);
+          const project =
+            projectId === null
+              ? undefined
+              : options.find((candidate) => candidate.id === projectId);
+          if (project) {
+            setSelectedProjectId({
+              value: String(project.id),
+              label: project.name,
+            });
+          }
+        } catch (err) {
+          console.error('Failed to load visible projects:', err);
+          setError('Unable to load visible projects for this slide.');
+        } finally {
+          setBusy(false);
+        }
+      }
+    },
+    [],
+  );
+
+  const scrollToEditor = () => {
+    // After React has rendered the editor for the newly selected slide.
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
+  /** Opens the editor on the slide a `?slide=<id>` link names, once. */
+  const openSlideFromQuery = useCallback(
+    (loadedConfigs: PresentationSlideConfig[]) => {
+      if (slideQueryHandled.current) {
+        return;
+      }
+      slideQueryHandled.current = true;
+      const slideId = new URLSearchParams(window.location.search).get(
+        EDIT_SLIDE_QUERY_PARAM,
+      );
+      if (!slideId) {
+        return;
+      }
+      const config = loadedConfigs.find(
+        (candidate) => String(candidate.id) === slideId,
+      );
+      if (!config) {
+        setError(`Slide template #${slideId} was not found for this event.`);
+        return;
+      }
+      setPlaying(false);
+      void openEditor(config);
+      scrollToEditor();
+    },
+    [openEditor],
+  );
+
   const loadPage = useCallback(async () => {
     setLoading(true);
     try {
@@ -74,13 +176,14 @@ const Presentation: React.FC = () => {
       setSlides(data.slides);
       setCurrentIndex(0);
       setError(null);
+      openSlideFromQuery(data.configs);
     } catch (err) {
       console.error('Failed to load the presentation deck:', err);
       setError('Unable to load the presentation deck.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [openSlideFromQuery]);
 
   useEffect(() => {
     void loadPage();
@@ -158,41 +261,27 @@ const Presentation: React.FC = () => {
     );
   };
 
-  const handleConfigChange = async (
+  const handleConfigChange = (
     option: { value: string; label: string } | null,
   ) => {
-    setSelectedConfig(option);
-    setSelectedProjectId(null);
-    setPreviewHtml(null);
-    setProjectOptions([]);
-    setError(null);
-
     const config =
       configs.find((candidate) => String(candidate.id) === option?.value) ??
       null;
-    setDraftBody(config?.body ?? '');
+    void openEditor(config);
+  };
 
-    if (
-      config &&
-      config.dataSource === 'projects' &&
-      config.cardinality === 'perRecord'
-    ) {
-      setBusy(true);
-      try {
-        const response = await api.getPage({
-          pageName: 'Presentation',
-          method: 'post',
-          data: { action: 'load-projects' },
-        });
-        const data = response.data as PresentationPageData;
-        setProjectOptions(data.projectOptions ?? []);
-      } catch (err) {
-        console.error('Failed to load visible projects:', err);
-        setError('Unable to load visible projects for this slide.');
-      } finally {
-        setBusy(false);
-      }
+  const handleEditCurrentSlide = () => {
+    const parsed = currentSlide ? parseSlideKey(currentSlide.key) : null;
+    const config = parsed
+      ? configs.find((candidate) => candidate.id === parsed.configId)
+      : undefined;
+    if (!parsed || !config) {
+      setError(`No template found for slide ${currentSlide?.key ?? ''}.`);
+      return;
     }
+    setPlaying(false);
+    void openEditor(config, parsed.recordId);
+    scrollToEditor();
   };
 
   const handlePreview = async () => {
@@ -342,6 +431,14 @@ const Presentation: React.FC = () => {
                 <Button size="sm" onClick={goToNext}>
                   Next
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outlined"
+                  disabled={busy || !currentSlide}
+                  onClick={handleEditCurrentSlide}
+                >
+                  Edit this slide
+                </Button>
               </Box>
               <Text color="grey60">{carouselLabel}</Text>
             </Box>
@@ -349,7 +446,7 @@ const Presentation: React.FC = () => {
         )}
       </Box>
 
-      <Box bg="white" p="xl" boxShadow="card">
+      <Box bg="white" p="xl" boxShadow="card" ref={editorRef}>
         <H3 mb="lg">Quick-edit a slide template</H3>
 
         <FormGroup mb="lg" style={{ maxWidth: '480px' }}>

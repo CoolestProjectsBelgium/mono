@@ -1,0 +1,14 @@
+[Unit]
+Description=Apply display-settings.txt (name, Wi-Fi, API login) from the boot partition
+# Every boot, before the network, mDNS and the deck sync come up: the file on
+# the boot partition is the single source of truth for these settings.
+After=local-fs.target
+Before=NetworkManager.service avahi-daemon.service presentation-sync.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/coolestprojects/presentation/display-settings.sh
+
+[Install]
+WantedBy=multi-user.target
