@@ -220,6 +220,7 @@ export const Handler = async (
         } catch (error) {
           throw new Error(
             `Invalid context JSON: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error },
           );
         }
       } else {
