@@ -6,7 +6,7 @@ Central NestJS HTTP API for Coolest Projects. Serves registration, login, projec
 
 ## Stack
 
-- NestJS 11, Express, TypeScript
+- NestJS 12, Express, TypeScript. CLI commands (`src/cli/`) use `nestjs-command`, which is unmaintained and declares NestJS 11 at most: the root `package.json` `overrides` pins `@nestjs/common` and `@nestjs/core` to 12 for it (and keeps a single copy in the tree). It still runs on 12; replace it if a NestJS release drops `MetadataScanner.scanFromPrototype`, which it uses
 - `@nestjs/sequelize`, `mysql2`
 - Passport JWT/cookie auth, `@nestjs/jwt`
 - Swagger (`@nestjs/swagger`), scheduled jobs (`@nestjs/schedule`)
