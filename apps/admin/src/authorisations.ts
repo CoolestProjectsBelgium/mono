@@ -106,7 +106,17 @@ export const canAccessResourceFieldFilter =
   (fieldName: string) =>
   ({ currentAdmin, record }: AccessArgs) => {
     const adminValue = currentAdmin?.eventId;
-    return record?.params?.[fieldName] === adminValue;
+    const recordValue = record?.params?.[fieldName];
+    // The session's eventId is the login form's hidden input, so a string
+    // ("7"), while Sequelize gives the record's as a number (7): a strict
+    // compare forbade show/edit/delete on every event-scoped record.
+    return (
+      adminValue !== undefined &&
+      adminValue !== null &&
+      recordValue !== undefined &&
+      recordValue !== null &&
+      String(recordValue) === String(adminValue)
+    );
   };
 
 // Generalised version of canAccessResourceFieldFilter: compares a field on the record against
