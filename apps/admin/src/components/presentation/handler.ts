@@ -62,7 +62,7 @@ async function listConfigs(
     time: row.time,
     dataSource: row.dataSource,
     cardinality: row.cardinality,
-    body: row.body,
+    body: row.body ?? '',
     imagePath: row.imagePath,
   }));
 }

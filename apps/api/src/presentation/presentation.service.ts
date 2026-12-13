@@ -328,7 +328,7 @@ export class PresentationService {
               key: `slide-${config.id}-${record.id}`,
               order: config.order,
               time: config.time,
-              body: config.body,
+              body: config.body ?? '',
               imagePath: config.imagePath,
               data: { kind: 'perRecord', record },
             });
@@ -338,7 +338,7 @@ export class PresentationService {
             key: `slide-${config.id}`,
             order: config.order,
             time: config.time,
-            body: config.body,
+            body: config.body ?? '',
             imagePath: config.imagePath,
             data: { kind: 'single', records },
           });
@@ -348,7 +348,7 @@ export class PresentationService {
           key: `slide-${config.id}`,
           order: config.order,
           time: config.time,
-          body: config.body,
+          body: config.body ?? '',
           imagePath: config.imagePath,
           data: { kind: 'none' },
         });
