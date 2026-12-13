@@ -290,6 +290,27 @@ describe('PresentationService', () => {
       expect(html).toContain('Robot Dog @ Tafel_5');
     });
 
+    it('renders a slide without a body (background image only) as an empty canvas', async () => {
+      presentationSlideFindAll.mockResolvedValue([
+        {
+          id: 10,
+          order: 0,
+          time: 10,
+          dataSource: 'none',
+          cardinality: 'single',
+          body: null,
+          imagePath: 'assets/backdrop.png',
+        },
+      ]);
+
+      const { html } = await service.getSlideHtml(1, 'slide-10');
+
+      expect(html).toContain(
+        '<div class="presentation-canonical-canvas"></div>',
+      );
+      expect(html).toContain('background-image');
+    });
+
     it('inlines the slide background as a data URI', async () => {
       presentationSlideFindAll.mockResolvedValue([
         {
