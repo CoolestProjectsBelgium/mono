@@ -27,7 +27,8 @@ Do **not** apply `.agents/skills/nestjs-best-practices` or voting/registration U
 - UI from `@adminjs/design-system`; `styled` from `@adminjs/design-system/styled-components`
 - Data via `ApiClient` (`getDashboard`, `getPage`, `recordAction`) — do not import `sequelize` or Node APIs
 - `import type` from handlers only
-- Recharts: `recharts/es6/...` (never the package barrel)
+- Recharts: `recharts/es6/...` (never the package barrel), and stay on Recharts 2
+- `react`, `redux`, `react-redux`, `react-router(-dom)` are AdminJS's globals (React 18, Redux 4, react-redux 8, React Router 6). A library needing newer ones (Redux Toolkit 2, Redux 5, React 19, …) crashes in the browser only. Check [docs/dependency-pins.md](../../docs/dependency-pins.md) before adding or upgrading one
 
 ## Layout
 
