@@ -20,6 +20,7 @@ updates:
       # AdminJS 7 swaps `redux` in custom components for its global Redux 4.
       # Recharts 3 needs Redux 5 (redux.isAction) and breaks the admin
       # dashboard and voting charts in the browser. Stay on recharts 2.
+      # See docs/dependency-pins.md.
       - dependency-name: recharts
         update-types:
           - version-update:semver-major
