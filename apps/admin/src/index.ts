@@ -5,7 +5,14 @@ import AdminJSExpress from '@adminjs/express';
 import passwordsFeature from '@adminjs/passwords';
 import * as AdminJSSequelize from '@adminjs/sequelize';
 import { Account, type Event as EventModel } from '@coolestprojects/database';
-import AdminJS, { NotFoundError, type ActionContext } from 'adminjs';
+import AdminJS, {
+  NotFoundError,
+  type ActionContext,
+  type ActionResponse,
+  type ListActionResponse,
+  type RecordActionResponse,
+} from 'adminjs';
+import { Op } from 'sequelize';
 import connectSessionSequelize from 'connect-session-sequelize';
 import express from 'express';
 import session from 'express-session';
@@ -35,6 +42,12 @@ import {
 import { sequelize } from './database.js';
 import type { AdminUser } from './admin-types.js';
 import { presentationEditUrl } from './components/presentation/slide-key.js';
+import {
+  checkinStatusLabel,
+  isStaleCheckin,
+  STALE_AFTER_MINUTES,
+  staleCutoff,
+} from './components/presentation/checkin-stale.js';
 import {
   exportAllResource,
   userProjectSummaryResource,
@@ -764,15 +777,18 @@ const start = async () => {
           label: 'Presentation check-ins',
           sort: { sortBy: 'lastSeenAt', direction: 'desc' },
           // deviceName is the Pi's hostname (empty for Pis whose sync-deck.sh
-          // is too old to send it).
+          // is too old to send it). status is computed from lastSeenAt (see
+          // checkin-stale.ts); only stale rows can be deleted.
           listProperties: [
             'deviceName',
+            'status',
             'ipAddress',
             'accountId',
             'lastSeenAt',
           ],
           showProperties: [
             'deviceName',
+            'status',
             'ipAddress',
             'accountId',
             'lastSeenAt',
@@ -786,12 +802,76 @@ const start = async () => {
           ],
           properties: {
             deviceName: { label: 'Pi name' },
+            status: {
+              type: 'string',
+              isSortable: false,
+              isVisible: { list: true, show: true, edit: false, filter: false },
+            },
           },
           actions: {
             new: { isVisible: false, isAccessible: false },
             edit: { isVisible: false, isAccessible: false },
-            delete: { isVisible: false, isAccessible: false },
+            list: {
+              after: async (response: ListActionResponse) => {
+                for (const record of response.records ?? []) {
+                  record.params.status = checkinStatusLabel(
+                    record.params.lastSeenAt,
+                  );
+                }
+                return response;
+              },
+            },
+            show: {
+              after: async (response: RecordActionResponse) => {
+                if (response.record) {
+                  response.record.params.status = checkinStatusLabel(
+                    response.record.params.lastSeenAt,
+                  );
+                }
+                return response;
+              },
+            },
+            // Only a Pi that stopped checking in can be removed; a live one
+            // would just reappear at its next heartbeat.
+            delete: {
+              isVisible: ({ record }: ActionContext) =>
+                isStaleCheckin(record?.params?.lastSeenAt),
+              isAccessible: ({ record }: ActionContext) =>
+                isStaleCheckin(record?.params?.lastSeenAt),
+              guard:
+                'Remove this Pi from the check-ins? It comes back if it checks in again.',
+            },
             bulkDelete: { isVisible: false, isAccessible: false },
+            deleteStale: {
+              actionType: 'resource',
+              label: 'Delete stale Pis',
+              icon: 'Trash2',
+              variant: 'danger',
+              component: false,
+              guard: `Delete every Pi that has not checked in for ${STALE_AFTER_MINUTES} minutes or more? A Pi that comes back simply checks in again.`,
+              handler: async (
+                _request: unknown,
+                _response: unknown,
+                context: ActionContext,
+              ): Promise<ActionResponse> => {
+                const deleted =
+                  await sequelize.models.PresentationCheckin.destroy({
+                    where: { lastSeenAt: { [Op.lt]: staleCutoff() } },
+                  });
+                return {
+                  notice: {
+                    message:
+                      deleted === 0
+                        ? 'No stale Pis to delete.'
+                        : `Deleted ${deleted} stale Pi${deleted === 1 ? '' : 's'}.`,
+                    type: 'success',
+                  },
+                  redirectUrl: context.h.resourceUrl({
+                    resourceId: context.resource.id(),
+                  }),
+                };
+              },
+            },
           },
         },
       },
