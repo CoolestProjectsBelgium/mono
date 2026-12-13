@@ -763,6 +763,30 @@ const start = async () => {
           navigation: navPresentation,
           label: 'Presentation check-ins',
           sort: { sortBy: 'lastSeenAt', direction: 'desc' },
+          // deviceName is the Pi's hostname (empty for Pis whose sync-deck.sh
+          // is too old to send it).
+          listProperties: [
+            'deviceName',
+            'ipAddress',
+            'accountId',
+            'lastSeenAt',
+          ],
+          showProperties: [
+            'deviceName',
+            'ipAddress',
+            'accountId',
+            'lastSeenAt',
+            'createdAt',
+          ],
+          filterProperties: [
+            'deviceName',
+            'ipAddress',
+            'accountId',
+            'lastSeenAt',
+          ],
+          properties: {
+            deviceName: { label: 'Pi name' },
+          },
           actions: {
             new: { isVisible: false, isAccessible: false },
             edit: { isVisible: false, isAccessible: false },

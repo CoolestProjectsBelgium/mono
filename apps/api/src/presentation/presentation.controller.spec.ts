@@ -81,6 +81,20 @@ describe('PresentationController', () => {
       expect(presentationService.recordCheckin).toHaveBeenCalledWith(
         7,
         '203.0.113.5',
+        '',
+      );
+    });
+
+    it('passes the device name from the body', async () => {
+      await controller.heartbeat(
+        { user: { id: 7 }, ip: '203.0.113.5' } as never,
+        { deviceName: 'display' },
+      );
+
+      expect(presentationService.recordCheckin).toHaveBeenCalledWith(
+        7,
+        '203.0.113.5',
+        'display',
       );
     });
 
@@ -90,7 +104,7 @@ describe('PresentationController', () => {
         ip: undefined,
       } as never);
 
-      expect(presentationService.recordCheckin).toHaveBeenCalledWith(7, '');
+      expect(presentationService.recordCheckin).toHaveBeenCalledWith(7, '', '');
     });
   });
 
