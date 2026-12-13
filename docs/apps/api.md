@@ -208,6 +208,7 @@ Logos/art an admin uploads for reuse **across** slides (as opposed to a single s
 
 - `GET /admin/presentation-assets` — list files (filename + `uploadedAt`) under `UPLOAD_ROOT/presentations/<eventId>/assets/`
 - `POST /admin/presentation-assets` — upload (multipart, see [Admin file uploads](#admin-file-uploads)); filename is derived from the uploaded file's mimetype, not trusted from the client
+- `GET /admin/presentation-assets/:filename` — the file itself, for the admin's thumbnails (loaded by the browser with the staff cookie, like attachment thumbnails). Only the upload formats are served, each with its image type. The response is display-only (`Content-Security-Policy: default-src 'none'; …; sandbox`, `nosniff`), so an uploaded SVG cannot run script on the API origin
 - `DELETE /admin/presentation-assets/:filename` — delete (ENOENT-tolerant)
 
 A slide's Handlebars `body` references an uploaded asset with `{{lookup assets 'logo.png'}}` (Handlebars' built-in `lookup` helper), e.g. `<img src="{{lookup assets 'logo.png'}}">` — `assets` is a `{ filename: dataUri }` map `PresentationService` builds from that folder when building the slide HTML (`loadAssetsContext`). No `Attachment` row, same plain-filesystem convention as `imagePath`.

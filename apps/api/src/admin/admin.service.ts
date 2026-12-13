@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  StreamableFile,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import {
@@ -12,6 +13,7 @@ import {
   User,
   UserProject,
 } from '@coolestprojects/database';
+import { createReadStream } from 'node:fs';
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { FloorplansOverviewDto } from '../dto/floorplans-overview.dto';
@@ -78,6 +80,16 @@ function slugifyAssetFilename(originalName: string, ext: string): string {
     .slice(0, 80);
   return `${slug || 'asset'}.${ext}`;
 }
+
+/** Content types of the asset formats the upload accepts. */
+const PRESENTATION_ASSET_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+};
 
 @Injectable()
 export class AdminService {
@@ -332,6 +344,39 @@ export class AdminService {
     await writeFile(path.join(dir, filename), buffer);
 
     return this.listPresentationAssets(eventId);
+  }
+
+  /**
+   * One uploaded asset as a file, for the admin's thumbnails. Only the
+   * formats the upload accepts are served, each with its own image type.
+   */
+  async getPresentationAssetFile(
+    eventId: number,
+    filename: string,
+  ): Promise<StreamableFile> {
+    const filePath = resolvePresentationAssetFilePath(eventId, filename);
+    const type = filePath
+      ? PRESENTATION_ASSET_TYPES[path.extname(filePath).slice(1).toLowerCase()]
+      : undefined;
+    if (!filePath || !type) {
+      throw new BadRequestException('Invalid asset filename');
+    }
+
+    try {
+      const fileStat = await stat(filePath);
+      if (!fileStat.isFile()) {
+        throw new NotFoundException('Asset not found');
+      }
+      return new StreamableFile(createReadStream(filePath), {
+        type,
+        length: fileStat.size,
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException('Asset not found');
+      }
+      throw error;
+    }
   }
 
   async deletePresentationAsset(

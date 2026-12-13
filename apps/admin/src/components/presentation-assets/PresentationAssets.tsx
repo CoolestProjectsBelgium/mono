@@ -16,6 +16,24 @@ import type { PresentationAssetsOverview } from './handler.js';
 
 const api = new ApiClient();
 
+/**
+ * 64px thumbnail on a light checkerboard, so transparent logos (white ones
+ * included) stay visible.
+ */
+const THUMBNAIL_STYLE: React.CSSProperties = {
+  display: 'block',
+  width: '64px',
+  height: '64px',
+  objectFit: 'contain',
+  borderRadius: '4px',
+  border: '1px solid #e5e7eb',
+  backgroundColor: '#ffffff',
+  backgroundImage:
+    'linear-gradient(45deg, #eee 25%, transparent 25%), linear-gradient(-45deg, #eee 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #eee 75%), linear-gradient(-45deg, transparent 75%, #eee 75%)',
+  backgroundSize: '12px 12px',
+  backgroundPosition: '0 0, 0 6px, 6px -6px, -6px 0',
+};
+
 export const PresentationAssets: React.FC = () => {
   const [data, setData] = useState<PresentationAssetsOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -135,6 +153,7 @@ export const PresentationAssets: React.FC = () => {
       <Table>
         <TableHead>
           <TableRow>
+            <TableCell>Preview</TableCell>
             <TableCell>Filename</TableCell>
             <TableCell>Uploaded</TableCell>
             <TableCell />
@@ -143,6 +162,23 @@ export const PresentationAssets: React.FC = () => {
         <TableBody>
           {(data?.assets ?? []).map((asset) => (
             <TableRow key={asset.filename}>
+              <TableCell>
+                {asset.thumbnailUrl && (
+                  <a
+                    href={asset.thumbnailUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Open ${asset.filename}`}
+                  >
+                    <img
+                      src={asset.thumbnailUrl}
+                      alt={asset.filename}
+                      loading="lazy"
+                      style={THUMBNAIL_STYLE}
+                    />
+                  </a>
+                )}
+              </TableCell>
               <TableCell>{asset.filename}</TableCell>
               <TableCell>
                 {new Date(asset.uploadedAt).toLocaleString()}

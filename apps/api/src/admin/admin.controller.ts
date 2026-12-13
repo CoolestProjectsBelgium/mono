@@ -7,6 +7,8 @@ import {
   Param,
   Post,
   Req,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -118,6 +120,32 @@ export class AdminController {
     return this.adminService.uploadPresentationAsset(
       this.getEventId(req),
       file,
+    );
+  }
+
+  /**
+   * The asset itself, for the admin's thumbnails (loaded in the browser with
+   * the staff cookie, like attachment thumbnails). An uploaded SVG could
+   * carry script, so the response forbids running or loading anything: it
+   * can only be displayed.
+   */
+  @Get('presentation-assets/:filename')
+  @UseGuards(MandatoryAdminCookieGuard)
+  getPresentationAsset(
+    @Req() req: { user?: AdminRequestUser },
+    @Param('filename') filename: string,
+    @Res({ passthrough: true })
+    res: { setHeader(name: string, value: string): void },
+  ): Promise<StreamableFile> {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return this.adminService.getPresentationAssetFile(
+      this.getEventId(req),
+      filename,
     );
   }
 
