@@ -6,6 +6,7 @@ import {
   type AdminPageContext,
   type AdminPageRequest,
 } from '../../admin-types.js';
+import { withThumbnailUrls } from './asset-urls.js';
 
 interface FormidableFile {
   path: string;
@@ -16,6 +17,8 @@ interface FormidableFile {
 export interface PresentationAssetListItem {
   filename: string;
   uploadedAt: string;
+  /** The image on the API, for the thumbnail (added by this handler). */
+  thumbnailUrl?: string;
 }
 
 export interface PresentationAssetsOverview {
@@ -23,6 +26,16 @@ export interface PresentationAssetsOverview {
 }
 
 export const Handler = async (
+  request: AdminPageRequest,
+  response: unknown,
+  context: AdminPageContext,
+): Promise<PresentationAssetsOverview> =>
+  withThumbnailUrls(
+    await proxyToApi(request, response, context),
+    process.env.API_BASE_URL ?? '',
+  );
+
+const proxyToApi = async (
   request: AdminPageRequest,
   _response: unknown,
   context: AdminPageContext,

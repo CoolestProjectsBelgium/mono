@@ -20,6 +20,8 @@
 
       :projects="data.projects"
 
+      :focus-project-id="focusProjectId"
+
       @show-table="openTableModal"
 
     />
@@ -47,6 +49,8 @@
 
 <script setup lang="ts">
 
+import { parseProjectQuery } from '~/utils/project-query'
+
 import type { EventguideProject } from '~/types/api'
 
 
@@ -60,6 +64,10 @@ const props = defineProps<{
 
 
 const { pending, error, data, fetchProjects } = useEventguideProjects(props.eventId)
+
+const route = useRoute()
+
+const focusProjectId = computed(() => parseProjectQuery(route.query.project))
 
 const selectedProject = ref<EventguideProject | null>(null)
 

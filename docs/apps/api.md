@@ -183,7 +183,7 @@ The AdminJS Floorplans page handler proxies these endpoints server-side. Visio p
 - `cardinality: 'single' | 'perRecord'` — only meaningful with `dataSource: 'projects'`. `perRecord` expands into **one rendered slide per visible project** (`record` in context) — the per-project "explanation + room location" slide. `single` produces **one** slide with every visible project as `records` — the project-overview style. `'none'` rows are always effectively single.
 - `imagePath` — optional static art for a `'none'` slide (e.g. a sponsor backdrop), uploaded via `POST /admin/presentation-slides/:id/image` (multipart, see [Admin file uploads](#admin-file-uploads)) to `UPLOAD_ROOT/presentations/<eventId>/`. Plain file, **not** an `Attachment` row. No AdminJS upload widget yet; staff use the API endpoint directly (or a future admin page) — a known, deliberately-deferred gap, not an oversight.
 
-Dev seed data (`apps/api/src/seeder/seed-presentation-slides.ts`, applied by `seedDatabase`): three `PresentationSlide` rows styled after `apps/eventguide`'s branding (teal `#00AEA9`, `#f5f7fa` hero background) — an "All projects overview" (`projects`/`single`), a "Project spotlight" (`projects`/`perRecord`, one slide per visible project with photo/name/description/table badge), and a "Thank you sponsors" (`none`) slide demonstrating the `{{lookup assets 'filename.png'}}` pattern (see [Presentation assets](#presentation-assets) below), falling back to placeholder text when no logo has been uploaded yet.
+Dev seed data (`apps/api/src/seeder/seed-presentation-slides.ts`, applied by `seedDatabase`): three `PresentationSlide` rows styled after `apps/eventguide`'s branding (teal `#00AEA9`, `#f5f7fa` hero background) — an "All projects overview" (`projects`/`single`), a "Project spotlight" (`projects`/`perRecord`, one slide per visible project with photo/name/description/table badge and a QR code to the project in the event guide), and a "Thank you sponsors" (`none`) slide demonstrating the `{{lookup assets 'filename.png'}}` pattern (see [Presentation assets](#presentation-assets) below), falling back to placeholder text when no logo has been uploaded yet.
 
 **Project visibility is table-assignment-gated — the opposite of the event guide.** The "visible projects" data source only includes projects with an `EventTable` row (`required: true` on that include); a project with no table assignment is hidden from the deck entirely. `eventguide`'s equivalent query uses `required: false` (shows every project, `tableNumber: null` if unassigned) — these are deliberately different rules for different audiences, not shared code. Ordered by table number then name (same convention as `eventguide`). The project's image is just its first confirmed `Attachment` — no photo-consent gate; that's specific to the event guide's public-online use case and doesn't apply to a venue-only display.
 
@@ -202,12 +202,32 @@ Dev seed data (`apps/api/src/seeder/seed-presentation-slides.ts`, applied by `se
 
 Slide keys are stable strings (`slide-<configId>` or `slide-<configId>-<projectId>`), not array indices — indices would silently point at the wrong slide once a project is added/removed.
 
+### Slide QR codes and event guide links
+
+Slide bodies are compiled by their own Handlebars instance (`presentation-template.ts`, `Handlebars.create()`), so slide helpers don't leak into mail, certificate or event guide templates, which share the global one. It adds one helper:
+
+`{{qrcode <text> size=240 margin=2 dark="#000000" light="#ffffff" ecc="M" title="…"}}` draws a QR code as inline `<svg>` (`qr-code-svg.ts`, built synchronously from `qrcode`'s `create`). Inline SVG keeps the slide self-contained, so it still renders on an offline Pi. `size` is in the slide's 1920x1080 pixels (32–1080), `margin` in modules (0–16, keep ≥2 for reliable scanning), `light="transparent"` drops the background, and `ecc` is L/M/Q/H. Colours accept only `#hex` or a colour name. An empty value renders nothing; text too long to encode renders an HTML comment instead of failing the slide.
+
+QR codes should open the **event guide** (`apps/eventguide`), so every slide's context has links into it:
+
+| Context | Opens |
+|---------|-------|
+| `eventguide.url` | The event's project list: `<guide>/event/<eventId>` |
+| `eventguide.mapUrl` | The event's floor plan map |
+| `record.eventguideUrl` (also on each of `records`) | The project's entry in the list, opened and scrolled to: `<guide>/event/<eventId>?project=<id>` |
+| `record.eventguideMapUrl` | The project's table on the map, zoomed in with its details open |
+
+For example `{{qrcode record.eventguideUrl size=260 title="Open this project in the event guide"}}` on a per-project slide. See [eventguide.md](eventguide.md#project-deep-links) for the `?project=` links.
+
+`<guide>` is `EVENTGUIDE_URL`. When it is unset, it's derived from `API_BASE_URL` by swapping the `api` host label for `eventguide` (`api-dev.coolestprojects.be` → `eventguide-dev.coolestprojects.be`, `api.coolestprojects.localhost:8443` → `eventguide.coolestprojects.localhost:8443`), so existing server `.env` files need no change. The fallback is `https://eventguide.coolestprojects.be`. The event guide URL is part of every slide's hash, so changing it makes the Pis render the deck again.
+
 ### Presentation assets
 
 Logos/art an admin uploads for reuse **across** slides (as opposed to a single slide's own `imagePath`), managed via the AdminJS **Presentation assets** page. Staff-only routes on `AdminController`, same guard as floorplans:
 
 - `GET /admin/presentation-assets` — list files (filename + `uploadedAt`) under `UPLOAD_ROOT/presentations/<eventId>/assets/`
 - `POST /admin/presentation-assets` — upload (multipart, see [Admin file uploads](#admin-file-uploads)); filename is derived from the uploaded file's mimetype, not trusted from the client
+- `GET /admin/presentation-assets/:filename` — the file itself, for the admin's thumbnails (loaded by the browser with the staff cookie, like attachment thumbnails). Only the upload formats are served, each with its image type. The response is display-only (`Content-Security-Policy: default-src 'none'; …; sandbox`, `nosniff`), so an uploaded SVG cannot run script on the API origin
 - `DELETE /admin/presentation-assets/:filename` — delete (ENOENT-tolerant)
 
 A slide's Handlebars `body` references an uploaded asset with `{{lookup assets 'logo.png'}}` (Handlebars' built-in `lookup` helper), e.g. `<img src="{{lookup assets 'logo.png'}}">` — `assets` is a `{ filename: dataUri }` map `PresentationService` builds from that folder when building the slide HTML (`loadAssetsContext`). No `Attachment` row, same plain-filesystem convention as `imagePath`.

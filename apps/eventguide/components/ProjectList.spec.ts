@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import ProjectList from '~/components/ProjectList.vue'
 import type { EventguideProject } from '~/types/api'
 
@@ -18,6 +19,37 @@ const projects: EventguideProject[] = [
 ]
 
 describe('ProjectList', () => {
+  it('opens the project from a ?project= deep link', async () => {
+    const wrapper = mount(ProjectList, {
+      props: { projects, focusProjectId: 1 },
+      global: {
+        stubs: {
+          LanguageBadge: true,
+          PhotoConsentIcon: true,
+        },
+      },
+    })
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="project-panel-1"]').text()).toContain('A walking robot')
+    expect(wrapper.get('#project-1').exists()).toBe(true)
+  })
+
+  it('ignores a deep link to a project that is not listed', async () => {
+    const wrapper = mount(ProjectList, {
+      props: { projects, focusProjectId: 99 },
+      global: {
+        stubs: {
+          LanguageBadge: true,
+          PhotoConsentIcon: true,
+        },
+      },
+    })
+    await nextTick()
+
+    expect(wrapper.find('[data-testid="project-panel-1"]').exists()).toBe(false)
+  })
+
   it('expands a project accordion to show the description', async () => {
     const wrapper = mount(ProjectList, {
       props: { projects },

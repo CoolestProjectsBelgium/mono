@@ -16,6 +16,7 @@ describe('AdminController', () => {
     listPresentationAssets: vi.fn(),
     uploadPresentationAsset: vi.fn(),
     deletePresentationAsset: vi.fn(),
+    getPresentationAssetFile: vi.fn(),
     listPresentationSlides: vi.fn(),
     listPresentationPreviewProjects: vi.fn(),
     getPresentationSlideHtml: vi.fn(),
@@ -202,6 +203,32 @@ describe('AdminController', () => {
       4,
       'logo.png',
     );
+  });
+
+  it('serves a presentation asset of the logged-in event, display-only', async () => {
+    const file = { kind: 'stream' };
+    adminService.getPresentationAssetFile.mockResolvedValue(file);
+    const headers: Record<string, string> = {};
+    const res = {
+      setHeader: (name: string, value: string) => {
+        headers[name] = value;
+      },
+    };
+
+    const result = await controller.getPresentationAsset(
+      { user: { adminUser: { eventId: 4 } } },
+      'logo.svg',
+      res,
+    );
+
+    expect(result).toBe(file);
+    expect(adminService.getPresentationAssetFile).toHaveBeenCalledWith(
+      4,
+      'logo.svg',
+    );
+    expect(headers['Content-Security-Policy']).toContain("default-src 'none'");
+    expect(headers['Content-Security-Policy']).toContain('sandbox');
+    expect(headers['X-Content-Type-Options']).toBe('nosniff');
   });
 
   it('lists presentation slides for the logged-in event', async () => {

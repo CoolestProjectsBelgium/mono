@@ -89,6 +89,8 @@ const props = defineProps<{
   projects: EventguideProject[]
   floorplanPath?: string
   floorplanVersion?: string | null
+  /** Project whose table to zoom to and open, from a `?project=` deep link. */
+  focusProjectId?: number | null
 }>()
 
 const config = useRuntimeConfig()
@@ -152,6 +154,26 @@ function focusLayer(tableNumber: number) {
   map.fitBounds(polygon.getBounds(), { maxZoom: 2 })
   openProjectDetail(layer.project)
   searchQuery.value = ''
+}
+
+let initialFocusDone = false
+
+/** Applies the `?project=` deep link once, as soon as the tables are drawn. */
+function applyInitialFocus() {
+  if (initialFocusDone || props.focusProjectId == null || !map) {
+    return
+  }
+  const project = props.projects.find((entry) => entry.id === props.focusProjectId)
+  if (!project) {
+    return
+  }
+  initialFocusDone = true
+  if (project.tableNumber != null && polygonByTable.has(project.tableNumber)) {
+    focusLayer(project.tableNumber)
+  }
+  else {
+    openProjectDetail(project)
+  }
 }
 
 function renderProjectLayers(leaflet: typeof import('leaflet')) {
@@ -219,6 +241,7 @@ async function initMap(svgText: string) {
     await nextTick()
     map.invalidateSize()
     requestAnimationFrame(() => map?.invalidateSize())
+    applyInitialFocus()
 
     mapReady.value = true
     floorplanLoading.value = false
@@ -299,6 +322,7 @@ watch(
 
     const leaflet = await import('leaflet')
     renderProjectLayers(leaflet)
+    applyInitialFocus()
   },
 )
 
