@@ -17,6 +17,12 @@ updates:
       # from @adminjs/design-system, which only allows TinyMCE 5-6, so these
       # updates cannot apply. See docs/dependency-vulnerabilities.md.
       - dependency-name: tinymce
+      # AdminJS 7 swaps `redux` in custom components for its global Redux 4.
+      # Recharts 3 needs Redux 5 (redux.isAction) and breaks the admin
+      # dashboard and voting charts in the browser. Stay on recharts 2.
+      - dependency-name: recharts
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
