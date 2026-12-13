@@ -25,7 +25,8 @@ export class PresentationSlide extends BaseEventModel {
   declare cardinality: PresentationSlideCardinality;
 
   @Column(DataType.TEXT)
-  declare body: string;
+  /** HTML + Handlebars template; null when a slide has only a background image. */
+  declare body: string | null;
 
   @Column
   declare time: number;
