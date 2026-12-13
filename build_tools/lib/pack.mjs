@@ -54,6 +54,7 @@ export function pathExistsAny(dir, names) {
  *   databaseDir: string,
  *   module: 'commonjs' | 'esm',
  *   extraDirs?: { from: string, to: string }[],
+ *   overrides?: Record<string, unknown>,
  * }} input
  */
 export function stageNodeLayout(input) {
@@ -94,6 +95,11 @@ export function stageNodeLayout(input) {
   };
   delete stagedPkg.devDependencies;
   delete stagedPkg.scripts;
+  // The staged install runs without the monorepo lockfile, so the root
+  // `overrides` would otherwise be lost (see readRootOverrides).
+  if (input.overrides && Object.keys(input.overrides).length > 0) {
+    stagedPkg.overrides = { ...input.overrides, ...stagedPkg.overrides };
+  }
   fs.writeFileSync(
     path.join(input.stageDir, 'package.json'),
     `${JSON.stringify(stagedPkg, null, 2)}\n`,
@@ -114,6 +120,21 @@ export function stageStaticLayout(input) {
       return !(input.exclude ?? ['node_modules', '.nuxt', '.output']).includes(base);
     },
   });
+}
+
+/**
+ * The root package.json `overrides` (peer-range fixes, pins of broken
+ * upstream releases). npm only applies them from the root of an install, and
+ * the staged app is installed on its own, so they are copied into it.
+ * @param {string} repoRoot
+ * @returns {Record<string, unknown>}
+ */
+export function readRootOverrides(repoRoot) {
+  const rootPkgPath = path.join(repoRoot, 'package.json');
+  if (!fs.existsSync(rootPkgPath)) {
+    return {};
+  }
+  return JSON.parse(fs.readFileSync(rootPkgPath, 'utf8')).overrides ?? {};
 }
 
 /**
@@ -207,6 +228,7 @@ export function packApp(input) {
       databaseDir: path.join(repoRoot, target.databaseWorkspace),
       module: target.module,
       extraDirs,
+      overrides: readRootOverrides(repoRoot),
     });
 
     if (target.app === 'admin') {

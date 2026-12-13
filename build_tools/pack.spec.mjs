@@ -204,6 +204,53 @@ test('cdj-web-int pack fails when images directory is empty', () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('node stage carries the root overrides into the staged package.json', () => {
+  const root = makeRepo();
+  fs.writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: 'monorepo',
+      overrides: { '@nestjs/common': '^12.6.3', 'http-cookie-agent': '8.0.0' },
+    }),
+  );
+  const stageDir = path.join(root, 'stage-api');
+  packApp({
+    repoRoot: root,
+    stageDir,
+    skipBuild: true,
+    skipNpmInstall: true,
+    target: {
+      app: 'api',
+      kind: 'node',
+      workspace: 'apps/api',
+      databaseWorkspace: 'packages/database',
+      module: 'commonjs',
+    },
+  });
+  const pkg = JSON.parse(fs.readFileSync(path.join(stageDir, 'package.json'), 'utf8'));
+  assert.deepEqual(pkg.overrides, {
+    '@nestjs/common': '^12.6.3',
+    'http-cookie-agent': '8.0.0',
+  });
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('node stage without root overrides writes none', () => {
+  const root = makeRepo();
+  const stageDir = path.join(root, 'stage-api');
+  stageNodeLayout({
+    stageDir,
+    distDir: path.join(root, 'apps', 'api', 'dist'),
+    packageJson: { dependencies: {} },
+    databaseDir: path.join(root, 'packages', 'database'),
+    module: 'commonjs',
+    overrides: {},
+  });
+  const pkg = JSON.parse(fs.readFileSync(path.join(stageDir, 'package.json'), 'utf8'));
+  assert.equal(pkg.overrides, undefined);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('stageNodeLayout rejects a dist without main.js', () => {
   const root = makeRepo();
   fs.unlinkSync(path.join(root, 'apps', 'api', 'dist', 'main.js'));
