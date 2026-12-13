@@ -68,7 +68,7 @@
     "@types/supertest": "^7.2.1",
     "expect-type": "^1.4.0",
     "supertest": "^7.2.2",
-    "unplugin-swc": "^1.6.0",
+    "unplugin-swc": "^2.0.0",
     "vitest": "^5.1.0"
   }
 }
