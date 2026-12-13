@@ -35,6 +35,10 @@ const PROJECT_SPOTLIGHT_BODY = `
       <div style="font-size:72px;font-weight:800;color:${GRAY_900};line-height:1.05;margin-bottom:24px;">{{record.name}}</div>
       <div style="font-size:30px;color:${GRAY_700};line-height:1.5;max-width:900px;">{{record.description}}</div>
     </div>
+    <div style="flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:16px;background:#ffffff;padding:28px;border-radius:24px;box-shadow:0 20px 60px rgba(0,0,0,0.1);">
+      {{qrcode record.eventguideUrl size=260 title="Open this project in the event guide"}}
+      <div style="font-size:22px;font-weight:700;color:${TEAL_DARK};">Scan for details</div>
+    </div>
   </div>
   <div style="background:#ffffff;border-top:1px solid ${GRAY_200};padding:20px 96px;font-size:22px;color:${GRAY_500};">
     {{event.eventTitle}} &middot; {{year}}

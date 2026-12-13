@@ -54,6 +54,15 @@ Leaflet loads the active floor plan from `GET /eventguide/floorplans/:filename` 
 
 Staff upload Visio SVG exports via Admin → **Floor plans**; the AdminJS handler proxies to `POST /admin/floorplans` on the API, which auto-processes into `table_XX` groups and stores under `UPLOAD_ROOT/floorplans/` on the **API server** (not the admin host). Clickable table polygons are measured from each `table_XX` group's geometry in SVG viewBox units (text labels are ignored; Visio `width`/`height` in inches is not used for hit-testing).
 
+### Project deep links
+
+`?project=<id>` on a list or map page opens one project. Presentation slides use it in their QR codes (see [api.md](api.md#slide-qr-codes-and-event-guide-links)), so a visitor scanning one lands on that project:
+
+- **List** (`/event/<eventId>?project=<id>`, also `/?project=<id>`): the project's entry is expanded and scrolled into view (`ProjectList`'s `focusProjectId`).
+- **Map** (`/event/<eventId>/map?project=<id>`): once the floor plan is drawn, the map zooms to the project's table and opens its details (`ProjectMap`'s `focusProjectId`, applied once).
+
+`parseProjectQuery` (`utils/project-query.ts`) accepts only a positive integer. An unknown or unlisted project, such as one without a table, is ignored and the page opens as usual.
+
 ### Photo consent
 
 `agreedToPhoto` is `true` only when every registered participant (owner + co-participants) has a `QuestionUser` row for the `"Agree to Photo"` question. The consent icon reflects that flag. A **confirmed** project photo may still be shown in the list or map detail sheet when `agreedToPhoto` is `false`; unconfirmed uploads are never exposed.

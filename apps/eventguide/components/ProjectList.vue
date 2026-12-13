@@ -2,8 +2,9 @@
   <div class="space-y-3" data-testid="project-list">
     <article
       v-for="project in projects"
+      :id="`project-${project.id}`"
       :key="project.id"
-      class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
+      class="scroll-mt-4 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm"
     >
       <button
         type="button"
@@ -61,8 +62,10 @@
 <script setup lang="ts">
 import type { EventguideProject } from '~/types/api'
 
-defineProps<{
+const props = defineProps<{
   projects: EventguideProject[]
+  /** Project to open and scroll to, from a `?project=` deep link. */
+  focusProjectId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -70,6 +73,23 @@ const emit = defineEmits<{
 }>()
 
 const expandedId = ref<number | null>(null)
+
+watch(
+  () => [props.focusProjectId, props.projects] as const,
+  async ([focusId, projects]) => {
+    if (focusId == null || !projects.some((project) => project.id === focusId)) {
+      return
+    }
+    expandedId.value = focusId
+    await nextTick()
+    if (import.meta.client) {
+      document
+        .getElementById(`project-${focusId}`)
+        ?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    }
+  },
+  { immediate: true },
+)
 
 function toggle(projectId: number) {
   expandedId.value = expandedId.value === projectId ? null : projectId
