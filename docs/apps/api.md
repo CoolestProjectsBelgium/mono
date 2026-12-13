@@ -6,7 +6,7 @@ Central NestJS HTTP API for Coolest Projects. Serves registration, login, projec
 
 ## Stack
 
-- NestJS 11, Express, TypeScript
+- NestJS 12, Express, TypeScript. CLI commands (`src/cli/`) use `nestjs-command`, which is unmaintained and declares NestJS 11 at most: the root `package.json` `overrides` pins `@nestjs/common` and `@nestjs/core` to 12 for it (and keeps a single copy in the tree). It still runs on 12; replace it if a NestJS release drops `MetadataScanner.scanFromPrototype`, which it uses
 - `@nestjs/sequelize`, `mysql2`
 - Passport JWT/cookie auth, `@nestjs/jwt`
 - Swagger (`@nestjs/swagger`), scheduled jobs (`@nestjs/schedule`)
@@ -198,7 +198,7 @@ Dev seed data (`apps/api/src/seeder/seed-presentation-slides.ts`, applied by `se
 - `GET /presentation/:key/html` → the slide as a standalone HTML document laid out for `?resolution=`; `ETag` set, `If-None-Match` answered with `304`. Served under the script-free policy described in [Rendering without a server-side browser](#rendering-without-a-server-side-browser).
 - `HEAD /presentation/:key` → `ETag` only, no body, never builds the HTML.
 - `GET /presentation/:key` (the old server-rendered PNG) **no longer exists** — a Pi still running the old `sync-deck.sh` gets a `404`, logs a failed download and keeps showing the PNGs it already has until the script is updated.
-- `POST /presentation/heartbeat` → no body/response; upserts a `PresentationCheckin` row (`accountId` from the Basic-auth principal + `req.ip`, `lastSeenAt: now`) so staff can tell which venue devices are actively checking in. `sync-deck.sh` calls this once per poll pass — see [presentation.md](presentation.md#deck-sync-script). Keyed on `(accountId, ipAddress)`, not appended as a growing log: the fleet commonly shares one `Account`, so IP is what actually distinguishes individual Pis, and only the *last* check-in per device matters. Read in the AdminJS **Presentation → Presentation check-ins** list (read-only, sorted newest-first); a device that's gone quiet just stops updating its row — there's no separate "offline" flag, staff read that from how stale `lastSeenAt` is.
+- `POST /presentation/heartbeat` → no body/response; optional JSON body `{ "deviceName": "<hostname>" }` (letters, digits, dashes, max 63; `sync-deck.sh` sends the Pi's hostname); upserts a `PresentationCheckin` row (`accountId` from the Basic-auth principal + `req.ip` + the lowercased `deviceName`, `''` when absent, `lastSeenAt: now`) so staff can tell which venue devices are actively checking in. `sync-deck.sh` calls this once per poll pass — see [presentation.md](presentation.md#deck-sync-script). Keyed on `(accountId, ipAddress, deviceName)`, not appended as a growing log: the fleet commonly shares one `Account`, and at a venue every Pi usually reaches the API through the same NAT (one public IP), so the hostname is what distinguishes individual Pis; only the *last* check-in per device matters. Pis whose script sends no name keep one row per IP. Read in the AdminJS **Presentation → Presentation check-ins** list (read-only, sorted newest-first); a device that's gone quiet just stops updating its row — there's no separate "offline" flag, staff read that from how stale `lastSeenAt` is.
 
 Slide keys are stable strings (`slide-<configId>` or `slide-<configId>-<projectId>`), not array indices — indices would silently point at the wrong slide once a project is added/removed.
 

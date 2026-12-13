@@ -17,16 +17,16 @@ import { UserProject } from './user_project.model';
 @Table
 export class Project extends BaseEventModel {
 
-  @Column
+  @Column(DataType.STRING(100))
   name!: string;
 
-  @Column
+  @Column(DataType.STRING(4000))
   description!: string;
 
-  @Column
+  @Column(DataType.STRING(100))
   type!: string;
 
-  @Column
+  @Column(DataType.STRING(2000))
   internalInformation!: string;
 
   @Column({ type: DataType.ENUM('nl', 'fr', 'en'), allowNull: false })

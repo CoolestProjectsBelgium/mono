@@ -1,4 +1,5 @@
 // @ts-check
+import { fixupConfigRules } from '@eslint/compat';
 import eslint from '@eslint/js';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import eslintPluginReact from 'eslint-plugin-react';
@@ -12,7 +13,9 @@ export default tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
-  eslintPluginReact.configs.flat.recommended,
+  // eslint-plugin-react 7.x calls context methods ESLint 10 removed;
+  // fixupConfigRules shims them until it supports ESLint 10 itself.
+  ...fixupConfigRules(eslintPluginReact.configs.flat.recommended),
   eslintPluginReactHooks.configs.flat['recommended-latest'],
   eslintPluginPrettierRecommended,
   {

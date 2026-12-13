@@ -95,10 +95,20 @@ export class PresentationService {
    * shares one Account, so IP is what actually distinguishes devices, and
    * staff only care about each device's *last* check-in, not history.
    */
-  async recordCheckin(accountId: number, ipAddress: string): Promise<void> {
+  /**
+   * One row per (account, IP, device name): Pis behind one venue NAT share an
+   * IP, so the hostname `sync-deck.sh` sends tells them apart. Older scripts
+   * send none (`''`), which keeps one row per IP.
+   */
+  async recordCheckin(
+    accountId: number,
+    ipAddress: string,
+    deviceName = '',
+  ): Promise<void> {
     await this.presentationCheckinModel.upsert({
       accountId,
       ipAddress,
+      deviceName: deviceName.toLowerCase(),
       lastSeenAt: new Date(),
     });
   }

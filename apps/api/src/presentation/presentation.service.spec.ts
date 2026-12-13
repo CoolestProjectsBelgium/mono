@@ -525,5 +525,25 @@ describe('PresentationService', () => {
         expect.objectContaining({ accountId: 7, ipAddress: '203.0.113.5' }),
       );
     });
+
+    it('keys Pis behind one IP by their lowercased hostname', async () => {
+      await service.recordCheckin(7, '203.0.113.5', 'Display-Hall-A');
+
+      expect(presentationCheckinUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 7,
+          ipAddress: '203.0.113.5',
+          deviceName: 'display-hall-a',
+        }),
+      );
+    });
+
+    it('stores an empty name for a script that sends none', async () => {
+      await service.recordCheckin(7, '203.0.113.5');
+
+      expect(presentationCheckinUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({ deviceName: '' }),
+      );
+    });
   });
 });

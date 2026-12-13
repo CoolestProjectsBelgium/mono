@@ -201,5 +201,31 @@ describe('createOwnProjectSchema', () => {
       project_lang: 'nl',
     }).success).toBe(false)
   })
+
+  it('accepts fields at their max lengths', () => {
+    const schema = createOwnProjectSchema()
+    expect(schema.safeParse({
+      project_name: 'n'.repeat(100),
+      project_descr: 'd'.repeat(4000),
+      project_type: 't'.repeat(100),
+      project_lang: 'nl',
+    }).success).toBe(true)
+  })
+
+  it('rejects fields over their max lengths', () => {
+    const schema = createOwnProjectSchema()
+    const base = {
+      project_name: 'P',
+      project_descr: 'D',
+      project_type: 'T',
+      project_lang: 'nl' as const,
+    }
+    expect(schema.safeParse({ ...base, project_name: 'n'.repeat(101) }).success)
+      .toBe(false)
+    expect(schema.safeParse({ ...base, project_descr: 'd'.repeat(4001) }).success)
+      .toBe(false)
+    expect(schema.safeParse({ ...base, project_type: 't'.repeat(101) }).success)
+      .toBe(false)
+  })
 })
 

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Head,
@@ -15,6 +16,7 @@ import { PresentationService } from './presentation.service';
 import { PresentationAuthGuard } from '../auth/presentation-auth.guard';
 import { Info } from '../info.decorator';
 import { InfoDto } from '../dto/info.dto';
+import { HeartbeatDto } from '../dto/heartbeat.dto';
 import {
   PresentationResolutionsResponseDto,
   SlideListResponseDto,
@@ -40,9 +42,16 @@ export class PresentationController {
   // actively checking in (and their last IP) — separate from listSlides so a
   // heartbeat never depends on/blocks on deck-generation logic.
   @Post('heartbeat')
-  async heartbeat(@Req() req: Request): Promise<void> {
+  async heartbeat(
+    @Req() req: Request,
+    @Body() body?: HeartbeatDto,
+  ): Promise<void> {
     const account = req.user as { id: number };
-    await this.presentationService.recordCheckin(account.id, req.ip ?? '');
+    await this.presentationService.recordCheckin(
+      account.id,
+      req.ip ?? '',
+      body?.deviceName ?? '',
+    );
   }
 
   // Declared before `@Get(':key')`: Nest matches routes in declaration order

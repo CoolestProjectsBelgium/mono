@@ -32,7 +32,7 @@ import { MulterFile } from '../file-upload/multer-file.type';
 import { UserCookieInterceptor } from '../user-cookie.interceptor';
 import { ProjectinfoService } from './projectinfo.service';
 import { FileValidationInterceptor } from '../file-upload/file-validation.interceptor';
-import { FileInterceptor } from '@nestjs/platform-express/multer';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { OwnProjectDto } from '../dto/own-project.dto';
 import { VoucherCreatedDto } from '../dto/voucher-created.dto';
 import { StreamableFile } from '@nestjs/common';

@@ -95,6 +95,9 @@ SLIDE_LIST_FILE="${SLIDE_LIST_FILE:-}"
 SLIDE_TICK_SECONDS="${SLIDE_TICK_SECONDS:-1}"
 ON_DECK_CHANGED_CMD="${ON_DECK_CHANGED_CMD:-}"
 PRESENTATION_RESOLUTION="${PRESENTATION_RESOLUTION:-}"
+# Sent with every heartbeat so the admin's check-ins list can tell Pis
+# behind one venue NAT (one public IP) apart.
+DEVICE_NAME="${DEVICE_NAME:-$(hostname 2>/dev/null || true)}"
 RENDER_CMD="${RENDER_CMD:-}"
 RENDER_TIMEOUT_SECONDS="${RENDER_TIMEOUT_SECONDS:-300}"
 RENDER_EXTRA_ARGS="${RENDER_EXTRA_ARGS:-}"
@@ -257,10 +260,14 @@ api_get() {
 }
 
 api_post() {
-  # $1 = path relative to PRESENTATION_API_URL
+  # $1 = path relative to PRESENTATION_API_URL, $2 = optional JSON body
   local path="$1"
   local url="${PRESENTATION_API_URL%/}/${path}"
-  api_curl -X POST "$url"
+  if [[ -n "${2:-}" ]]; then
+    api_curl -X POST -H 'Content-Type: application/json' --data "$2" "$url"
+  else
+    api_curl -X POST "$url"
+  fi
 }
 
 # Tells the API "this device is alive" so staff can see which Pis are
@@ -269,7 +276,9 @@ api_post() {
 # best-effort: a heartbeat failure is logged but never fails the sync pass
 # or triggers the outer backoff — the deck sync itself is what matters.
 send_heartbeat() {
-  if api_post "heartbeat" >/dev/null; then
+  local body=""
+  [[ -n "$DEVICE_NAME" ]] && body="$(jq -cn --arg deviceName "$DEVICE_NAME" '{deviceName: $deviceName}')"
+  if api_post "heartbeat" "$body" >/dev/null; then
     STATUS_HEARTBEAT="ok"
   else
     STATUS_HEARTBEAT="failed ($(last_curl_error))"

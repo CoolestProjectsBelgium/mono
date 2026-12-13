@@ -21,6 +21,10 @@ const Components = {
     'Presentation',
     './presentation/Presentation.tsx',
   ),
+  PresentationImageSelect: componentLoader.add(
+    'PresentationImageSelect',
+    './presentation/PresentationImageSelect.tsx',
+  ),
   PresentationAssets: componentLoader.add(
     'PresentationAssets',
     './presentation-assets/PresentationAssets.tsx',

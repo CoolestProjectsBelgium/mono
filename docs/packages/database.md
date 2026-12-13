@@ -35,7 +35,7 @@ Most domain models extend `BaseEventModel` (adds `eventId` FK to `Event`). `Even
 | `Account` | — | Admin/staff accounts (AdminJS auth) |
 | `User` | `BaseEventModel` | Participant user (`postalcode`, `municipality_name`, `tshirtId`, `via` / `via_type` affiliation, profile fields) |
 | `Registration` | `BaseEventModel` | Registration record (`via` / `via_type` copied to User on activate) |
-| `Project` | `BaseEventModel` | Submitted project (`deletedAt` soft-delete) |
+| `Project` | `BaseEventModel` | Submitted project (`name` 100, `description` 4000, `type` 100, `internalInformation` 2000 — same public field lengths as `Registration.project_*`; `deletedAt` soft-delete) |
 | `UserProject` | `BaseEventModel` | User↔project link, voucher, owner flag (`deletedAt` soft-delete) |
 | `Question` | `BaseEventModel` | Registration question |
 | `QuestionTranslation` | — | Question i18n |

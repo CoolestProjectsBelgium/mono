@@ -153,4 +153,34 @@ describe('createValidationPipe', () => {
     const input = { anything: 'goes' };
     await expect(pipe.transform(input, body(InfoDto))).resolves.toBe(input);
   });
+
+  it('accepts own_project fields at their max lengths', async () => {
+    const input = validRegistration();
+    input.project.own_project.project_name = 'n'.repeat(100);
+    input.project.own_project.project_descr = 'd'.repeat(4000);
+    input.project.own_project.project_type = 't'.repeat(100);
+    await expect(pipe.transform(input, body(RegistrationDto))).resolves.toBe(
+      input,
+    );
+  });
+
+  it('rejects own_project fields over their max lengths', async () => {
+    const overName = validRegistration();
+    overName.project.own_project.project_name = 'n'.repeat(101);
+    expect(await messageFor(overName, RegistrationDto)).toContain(
+      'project.own_project.project_name:',
+    );
+
+    const overDescr = validRegistration();
+    overDescr.project.own_project.project_descr = 'd'.repeat(4001);
+    expect(await messageFor(overDescr, RegistrationDto)).toContain(
+      'project.own_project.project_descr:',
+    );
+
+    const overType = validRegistration();
+    overType.project.own_project.project_type = 't'.repeat(101);
+    expect(await messageFor(overType, RegistrationDto)).toContain(
+      'project.own_project.project_type:',
+    );
+  });
 });

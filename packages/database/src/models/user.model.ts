@@ -16,7 +16,15 @@ import { Tshirt } from './tshirt.model';
 import { BaseEventModel } from './base_event.model';
 import { UserProject } from './user_project.model';
 
-@Table
+@Table({
+  indexes: [
+    {
+      name: 'email-event-unique-user',
+      unique: true,
+      fields: ['eventId', 'email'],
+    },
+  ],
+})
 export class User extends BaseEventModel {
   @ForeignKey(() => Tshirt)
   @Column
@@ -54,7 +62,6 @@ export class User extends BaseEventModel {
   municipality_name!: string;
 
   @IsEmail
-  @Index({ name: 'email-event-unique-user', unique: true })
   @Column(DataType.STRING(254))
   email!: string;
 

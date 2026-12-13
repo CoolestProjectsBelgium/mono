@@ -24,6 +24,6 @@ export function renderPreview(input: PreviewInput): PreviewResult {
     return { subject, html, plainText };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Handlebars error: ${message}`);
+    throw new Error(`Handlebars error: ${message}`, { cause: error });
   }
 }

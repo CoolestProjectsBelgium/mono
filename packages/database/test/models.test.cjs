@@ -114,3 +114,68 @@ test('Registration.overdue follows the JWT_EXPIRES activation window', (t) => {
   delete process.env.JWT_EXPIRES;
   assert.equal(twoHoursOld.overdue, false);
 });
+
+test('User has a unique index on eventId + email', () => {
+  const index = database.User.options.indexes.find(
+    (item) => item.name === 'email-event-unique-user',
+  );
+  assert.ok(index, 'composite index is declared');
+  assert.equal(index.unique, true);
+  assert.deepEqual(index.fields, ['eventId', 'email']);
+
+  // The SQL Sequelize would run on sync is a UNIQUE index over both columns.
+  const sql = sequelize
+    .getQueryInterface()
+    .queryGenerator.addIndexQuery(
+      database.User.getTableName(),
+      index,
+      database.User.tableName,
+    );
+  assert.match(sql, /UNIQUE INDEX `email-event-unique-user`/);
+  assert.match(sql, /\(`eventId`, `email`\)/);
+});
+
+test('Registration has a unique index on eventId + email', () => {
+  const index = database.Registration.options.indexes.find(
+    (item) => item.name === 'email-event-unique',
+  );
+  assert.ok(index, 'composite index is declared');
+  assert.equal(index.unique, true);
+  assert.deepEqual(index.fields, ['eventId', 'email']);
+
+  const sql = sequelize
+    .getQueryInterface()
+    .queryGenerator.addIndexQuery(
+      database.Registration.getTableName(),
+      index,
+      database.Registration.tableName,
+    );
+  assert.match(sql, /UNIQUE INDEX `email-event-unique`/);
+  assert.match(sql, /\(`eventId`, `email`\)/);
+});
+
+function stringColumnLength(model, attribute) {
+  const column = model.rawAttributes[attribute];
+  assert.equal(column.type.constructor.key, 'STRING');
+  return column.type.options.length;
+}
+
+test('Project string columns match Registration project field lengths', () => {
+  assert.equal(stringColumnLength(database.Project, 'name'), 100);
+  assert.equal(stringColumnLength(database.Project, 'description'), 4000);
+  assert.equal(stringColumnLength(database.Project, 'type'), 100);
+  assert.equal(stringColumnLength(database.Project, 'internalInformation'), 2000);
+
+  assert.equal(
+    stringColumnLength(database.Project, 'name'),
+    stringColumnLength(database.Registration, 'project_name'),
+  );
+  assert.equal(
+    stringColumnLength(database.Project, 'description'),
+    stringColumnLength(database.Registration, 'project_descr'),
+  );
+  assert.equal(
+    stringColumnLength(database.Project, 'type'),
+    stringColumnLength(database.Registration, 'project_type'),
+  );
+});
