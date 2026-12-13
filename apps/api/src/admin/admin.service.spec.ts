@@ -532,6 +532,39 @@ describe('AdminService floorplans', () => {
       expect(result.assets).toEqual([]);
     });
 
+    it('serves an asset with its image type', async () => {
+      (stat as Mock).mockResolvedValue({ isFile: () => true, size: 3 });
+
+      const file = await service.getPresentationAssetFile(1, 'logo.svg');
+
+      expect(stat).toHaveBeenCalledWith(
+        path.join('/tmp/uploads/presentations/1/assets', 'logo.svg'),
+      );
+      expect(file.getHeaders()).toMatchObject({
+        type: 'image/svg+xml',
+        length: 3,
+      });
+    });
+
+    it('answers 404 for a missing asset', async () => {
+      (stat as Mock).mockRejectedValue(
+        Object.assign(new Error('gone'), { code: 'ENOENT' }),
+      );
+
+      await expect(
+        service.getPresentationAssetFile(1, 'logo.png'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses unsafe names and formats it does not serve', async () => {
+      for (const name of ['../../etc/passwd', 'notes.txt', 'page.html']) {
+        await expect(
+          service.getPresentationAssetFile(1, name),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(stat).not.toHaveBeenCalled();
+    });
+
     it('rejects an unsafe asset filename', async () => {
       await expect(
         service.deletePresentationAsset(1, '../../etc/passwd'),
