@@ -61,6 +61,8 @@ Staff upload Visio SVG exports via Admin → **Floor plans**; the AdminJS handle
 - **List** (`/event/<eventId>?project=<id>`, also `/?project=<id>`): the project's entry is expanded and scrolled into view (`ProjectList`'s `focusProjectId`).
 - **Map** (`/event/<eventId>/map?project=<id>`): once the floor plan is drawn, the map zooms to the project's table and opens its details (`ProjectMap`'s `focusProjectId`, applied once).
 
+On Level27 the guide is static files, so only generated pages exist (`/`, `/map`). `public/.htaccess` hands every other path to the SPA shell (`200.html`), which resolves `/event/<id>` and the deep links in the browser. Real files are served as is, and missing `/_nuxt/` files stay 404.
+
 `parseProjectQuery` (`utils/project-query.ts`) accepts only a positive integer. An unknown or unlisted project, such as one without a table, is ignored and the page opens as usual.
 
 ### Photo consent

@@ -1,0 +1,13 @@
+# The event guide is a single-page app (ssr: false): only the pages Nuxt
+# generates exist as files. Any other path, such as /event/3?project=42 from
+# a QR code on a presentation slide, gets the SPA shell (200.html), which
+# resolves the route in the browser. Real files and folders are served as is.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  # A missing build file must stay a 404, not turn into the HTML shell.
+  RewriteCond %{REQUEST_URI} !^/_nuxt/
+  RewriteRule ^ 200.html [L]
+</IfModule>
