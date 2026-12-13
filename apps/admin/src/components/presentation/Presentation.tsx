@@ -493,6 +493,14 @@ const Presentation: React.FC = () => {
                   boxSizing: 'border-box',
                 }}
               />
+              <Text variant="sm" color="grey60" mt="sm">
+                QR code to the event guide:{' '}
+                <code>{'{{qrcode record.eventguideUrl size=260}}'}</code> (this
+                project; <code>record.eventguideMapUrl</code> opens it on the
+                map) or <code>{'{{qrcode eventguide.url}}'}</code> (the event).
+                Options: <code>size</code>, <code>margin</code>,{' '}
+                <code>dark</code>, <code>light</code>, <code>ecc</code>.
+              </Text>
             </FormGroup>
 
             <Box flex style={{ gap: '8px' }} mb="lg">

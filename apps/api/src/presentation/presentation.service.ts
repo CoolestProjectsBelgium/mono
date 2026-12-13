@@ -8,16 +8,17 @@ import {
   PresentationSlide,
   Project,
 } from '@coolestprojects/database';
-import * as Handlebars from 'handlebars';
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import { parseTableNumber } from '../eventguide/parse-table-number';
+import { eventguideLinks, resolveEventguideBaseUrl } from './eventguide-links';
 import {
   getPresentationAssetsDir,
   getPresentationDir,
   sanitizePresentationAssetFilename,
 } from './presentation-path';
+import { compileSlideTemplate } from './presentation-template';
 import {
   CANONICAL_RESOLUTION,
   PRESENTATION_RESOLUTIONS,
@@ -190,6 +191,8 @@ export class PresentationService {
           imagePath: spec.imagePath,
           data: spec.data,
           assetsFingerprint,
+          // Links in the slide (QR codes) change with the event guide's URL.
+          eventguideUrl: resolveEventguideBaseUrl(),
         }),
       )
       .digest('hex');
@@ -236,7 +239,11 @@ export class PresentationService {
       }
     }
 
-    const templateContext = await this.buildTemplateContext(common, data);
+    const templateContext = await this.buildTemplateContext(
+      common,
+      data,
+      eventId,
+    );
     const backgroundDataUri = config.imagePath
       ? await this.toDataUri(
           path.join(getPresentationDir(eventId), config.imagePath),
@@ -406,6 +413,8 @@ export class PresentationService {
         officialStartDate: event.officialStartDate,
         floorplanPath: event.floorplanPath,
       },
+      // Event guide pages for this event, e.g. `{{qrcode eventguide.url}}`.
+      eventguide: eventguideLinks(resolveEventguideBaseUrl(), event.id),
     };
   }
 
@@ -420,6 +429,7 @@ export class PresentationService {
     const templateContext = await this.buildTemplateContext(
       { ...common, assets },
       spec.data,
+      eventId,
     );
     const backgroundDataUri = spec.imagePath
       ? await this.toDataUri(
@@ -438,16 +448,19 @@ export class PresentationService {
   private async buildTemplateContext(
     common: Record<string, unknown>,
     data: SlideData,
+    eventId: number,
   ): Promise<Record<string, unknown>> {
     if (data.kind === 'perRecord') {
       return {
         ...common,
-        record: await this.projectRecordForTemplate(data.record),
+        record: await this.projectRecordForTemplate(data.record, eventId),
       };
     }
     if (data.kind === 'single') {
       const records = await Promise.all(
-        data.records.map((record) => this.projectRecordForTemplate(record)),
+        data.records.map((record) =>
+          this.projectRecordForTemplate(record, eventId),
+        ),
       );
       return { ...common, records };
     }
@@ -456,7 +469,15 @@ export class PresentationService {
 
   private async projectRecordForTemplate(
     record: ProjectRecord,
+    eventId: number,
   ): Promise<Record<string, unknown>> {
+    // The project in the event guide: its list entry opened, or its table
+    // on the map, e.g. `{{qrcode record.eventguideUrl}}`.
+    const links = eventguideLinks(
+      resolveEventguideBaseUrl(),
+      eventId,
+      record.id,
+    );
     return {
       id: record.id,
       name: record.name,
@@ -467,6 +488,8 @@ export class PresentationService {
       thumbnailDataUri: record.attachmentFilePath
         ? await this.toDataUri(record.attachmentFilePath)
         : null,
+      eventguideUrl: links.url,
+      eventguideMapUrl: links.mapUrl,
     };
   }
 
@@ -570,7 +593,7 @@ export class PresentationService {
     context: Record<string, unknown>,
     resolution: PresentationResolution,
   ): string {
-    const template = Handlebars.compile(body, { noEscape: true });
+    const template = compileSlideTemplate(body);
     const contentHtml = template(context);
     const backgroundStyle = backgroundDataUri
       ? `background-image: url('${backgroundDataUri}'); background-size: cover; background-position: center;`

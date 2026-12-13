@@ -17,6 +17,7 @@
       :projects="data.projects"
       :floorplan-path="data.event.floorplanPath"
       :floorplan-version="data.event.floorplanVersion"
+      :focus-project-id="focusProjectId"
     />
   </div>
 
@@ -25,6 +26,8 @@
 
 
 <script setup lang="ts">
+
+import { parseProjectQuery } from '~/utils/project-query'
 
 const props = defineProps<{
 
@@ -35,6 +38,10 @@ const props = defineProps<{
 
 
 const { pending, error, data, fetchProjects } = useEventguideProjects(props.eventId)
+
+const route = useRoute()
+
+const focusProjectId = computed(() => parseProjectQuery(route.query.project))
 
 
 

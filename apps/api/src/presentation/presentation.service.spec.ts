@@ -290,6 +290,58 @@ describe('PresentationService', () => {
       expect(html).toContain('Robot Dog @ Tafel_5');
     });
 
+    it('gives each project its event guide links and draws QR codes for them', async () => {
+      process.env.EVENTGUIDE_URL = 'https://eventguide.test';
+      presentationSlideFindAll.mockResolvedValue([
+        {
+          id: 10,
+          order: 0,
+          time: 20,
+          dataSource: 'projects',
+          cardinality: 'perRecord',
+          body: '{{record.eventguideUrl}}|{{record.eventguideMapUrl}}|{{eventguide.url}}|{{qrcode record.eventguideUrl size=320}}',
+          imagePath: null,
+        },
+      ]);
+      projectFindAll.mockResolvedValue([tabledProject({ id: 4 })]);
+
+      try {
+        const { html } = await service.getSlideHtml(1, 'slide-10-4');
+
+        expect(html).toContain(
+          'https://eventguide.test/event/1?project=4|https://eventguide.test/event/1/map?project=4|https://eventguide.test/event/1|<svg',
+        );
+        expect(html).toContain('width="320" height="320"');
+      } finally {
+        delete process.env.EVENTGUIDE_URL;
+      }
+    });
+
+    it('changes the slide hash when the event guide URL changes', async () => {
+      presentationSlideFindAll.mockResolvedValue([
+        {
+          id: 3,
+          order: 0,
+          time: 10,
+          dataSource: 'none',
+          cardinality: 'single',
+          body: '{{qrcode eventguide.url}}',
+          imagePath: null,
+        },
+      ]);
+
+      try {
+        process.env.EVENTGUIDE_URL = 'https://one.test';
+        const first = await service.listSlides(1);
+        process.env.EVENTGUIDE_URL = 'https://two.test';
+        const second = await service.listSlides(1);
+
+        expect(first.slides[0].hash).not.toBe(second.slides[0].hash);
+      } finally {
+        delete process.env.EVENTGUIDE_URL;
+      }
+    });
+
     it('inlines the slide background as a data URI', async () => {
       presentationSlideFindAll.mockResolvedValue([
         {
