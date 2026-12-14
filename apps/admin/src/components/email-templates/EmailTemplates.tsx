@@ -22,6 +22,7 @@ import {
 import { prepareHtmlForSubmit, serializeHtmlEditor } from './format-html.js';
 import type { HtmlLintWarning } from './format-html.js';
 import type { PreviewResult } from './render-preview.js';
+import { TINYMCE_BASE_URL, TINYMCE_SCRIPT_URL } from './tinymce-assets.js';
 
 declare global {
   interface Window {
@@ -42,7 +43,6 @@ declare global {
 }
 
 const api = new ApiClient();
-const TINYMCE_SCRIPT = 'https://cdn.jsdelivr.net/npm/tinymce@7/tinymce.min.js';
 const EDITOR_ID = 'email-template-rich';
 
 const EmailTemplates: React.FC = () => {
@@ -163,7 +163,7 @@ const EmailTemplates: React.FC = () => {
 
     await new Promise<void>((resolve, reject) => {
       const existing = document.querySelector(
-        `script[src="${TINYMCE_SCRIPT}"]`,
+        `script[src="${TINYMCE_SCRIPT_URL}"]`,
       );
       if (existing) {
         existing.addEventListener('load', () => resolve());
@@ -171,8 +171,7 @@ const EmailTemplates: React.FC = () => {
       }
 
       const script = document.createElement('script');
-      script.src = TINYMCE_SCRIPT;
-      script.referrerPolicy = 'origin';
+      script.src = TINYMCE_SCRIPT_URL;
       script.onload = () => resolve();
       script.onerror = () => reject(new Error('Failed to load TinyMCE'));
       document.head.appendChild(script);
@@ -200,6 +199,12 @@ const EmailTemplates: React.FC = () => {
 
         const editors = await window.tinymce.init({
           target: editorRef.current,
+          // TinyMCE 7 is GPL-2.0-or-later. 'gpl' accepts those terms for this
+          // open-source project and stops the "evaluation mode" console warning.
+          license_key: 'gpl',
+          // Theme, skin, icons and plugins load from the same local copy.
+          base_url: TINYMCE_BASE_URL,
+          suffix: '.min',
           height: 420,
           menubar: false,
           plugins: 'code link lists',

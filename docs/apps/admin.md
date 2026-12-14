@@ -121,7 +121,7 @@ sends, so a preview can never drift from what a real email would render; see
 [api.md](api.md#admin-mail-template-context). Preview then compiles the returned context with
 `Handlebars.compile(..., { noEscape: true })` on bodies — same compile flag as `MailerService`.
 Before save/preview, the client pretty-prints HTML (Handlebars tokens masked first) and shows non-blocking lint warnings.
-TinyMCE loads from CDN for visual HTML editing; use the Source tab for `{{#if}}` block helpers.
+TinyMCE 7 provides the visual HTML editor; use the Source tab for `{{#if}}` block helpers. It is the admin's own `tinymce` dependency, pinned to an exact version, and is served by the admin itself at `/admin/frontend/tinymce/` (`src/tinymce-static.ts`), so no editor code comes from a CDN. The editor runs with `license_key: 'gpl'` (TinyMCE 7 is GPL-2.0-or-later). `src/tinymce-static.spec.ts` checks that the pinned version is installed and that the files the editor loads exist. This is a different copy from the TinyMCE 6 inside `@adminjs/design-system`, see [dependency-vulnerabilities.md](../dependency-vulnerabilities.md#tinymce--accepted-risk).
 The page also derives whether a template uses a `User` or `Registration` context (`getContextRecordType`) and lets staff
 select an event-scoped record (dropdown populated by a direct Sequelize read — the record list itself isn't part of the
 mail context). Selecting a record, or leaving none selected, both fetch context from the API: with a `recordId` it's that
