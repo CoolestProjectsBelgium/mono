@@ -6,7 +6,12 @@ Coolest Projects Belgium is run by volunteers of [CoderDojo Belgium](https://www
 
 **Do not open a public GitHub issue, pull request or discussion for a security problem.**
 
-Email **info@coderdojobelgium.be** with the subject line `SECURITY: <short summary>`. Please include:
+Report it privately in one of these ways:
+
+1. **Preferred:** use [**Report a vulnerability**](https://github.com/CoolestProjectsBelgium/mono/security/advisories/new) on this repository's Security tab. Only the maintainers can see the report, and we can discuss it and prepare the fix with you there.
+2. If you don't have a GitHub account, email **info@coderdojobelgium.be** with the subject line `SECURITY: <short summary>`.
+
+Please include:
 
 - the affected application and URL (see [Scope](#scope)), or the file and commit in this repository;
 - what an attacker could do, and what access they need (none, a participant account, a jury or admin account);
@@ -85,7 +90,7 @@ Only what is deployed is supported. There are no released versions.
 
 ## For maintainers
 
-- Triage a report in private. If it is confirmed, open a [GitHub security advisory](https://github.com/CoolestProjectsBelgium/mono/security/advisories) for it, so the fix can be prepared in a private fork.
+- Reports made with **Report a vulnerability** arrive as draft [security advisories](https://github.com/CoolestProjectsBelgium/mono/security/advisories). For a report that came by email, create the advisory yourself. Triage in the advisory, and prepare the fix in its private fork.
 - Fix on `main`, then promote to `test-env` and `production` as for any release. Credit the reporter if they agreed.
 - If personal data may have been exposed, involve the CoderDojo Belgium board right away. A personal data breach may have to be reported to the Belgian Data Protection Authority within 72 hours (GDPR article 33).
 - Dependency advisories are tracked in [docs/dependency-vulnerabilities.md](docs/dependency-vulnerabilities.md). CI fails on critical `npm audit` findings, and Dependabot proposes updates.
