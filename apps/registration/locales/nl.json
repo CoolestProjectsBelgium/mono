@@ -163,6 +163,10 @@
     "linkExpired": "De loginlink is verlopen of ongeldig.",
     "linkAlreadyUsed": "Je account is al aangemaakt. Log hieronder in."
   },
+"adminMode": {
+    "banner": "Je bent ingelogd als beheerder ({email}). Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail.",
+    "bannerNoEmail": "Je bent ingelogd als beheerder. Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail."
+  },
   "registrationSuccess": {
     "title": "Check je e-mail",
     "body": "We hebben een bevestigingslink gestuurd naar {email}. Klik op de link in die e-mail om verder te gaan.",
@@ -254,9 +258,5 @@
     "title": "Dit project verwijderen?",
     "confirm": "Weet je zeker dat je \"{projectName}\" wilt verwijderen? Het project wordt verborgen in de registratie. Je gegevens blijven bewaard en kunnen door een beheerder worden hersteld.",
     "confirmButton": "Project verwijderen"
-  },
-  "adminMode": {
-    "banner": "Je bent ingelogd als beheerder ({email}). Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail.",
-    "bannerNoEmail": "Je bent ingelogd als beheerder. Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail."
   }
 }

@@ -163,6 +163,10 @@
     "linkExpired": "Le lien de connexion a expiré ou est invalide.",
     "linkAlreadyUsed": "Ton compte est déjà créé. Connecte-toi ci-dessous."
   },
+"adminMode": {
+    "banner": "Vous êtes connecté·e en tant qu'administrateur ({email}). Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation.",
+    "bannerNoEmail": "Vous êtes connecté·e en tant qu'administrateur. Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation."
+  },
   "registrationSuccess": {
     "title": "Vérifie ton e-mail",
     "body": "Nous avons envoyé un lien de confirmation à {email}. Clique sur le lien dans cet e-mail pour continuer.",
@@ -252,9 +256,5 @@
     "title": "Supprimer ce projet ?",
     "confirm": "Es-tu sûr·e de vouloir supprimer « {projectName} » ? Le projet sera masqué dans l'inscription. Tes données sont conservées et pourront être restaurées par un administrateur.",
     "confirmButton": "Supprimer le projet"
-  },
-  "adminMode": {
-    "banner": "Vous êtes connecté·e en tant qu'administrateur ({email}). Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation.",
-    "bannerNoEmail": "Vous êtes connecté·e en tant qu'administrateur. Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation."
   }
 }
