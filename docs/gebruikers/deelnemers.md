@@ -6,6 +6,8 @@ Ben je jonger dan 16? Vraag dan een ouder of voogd om mee te kijken; die moet oo
 
 ## Voor je begint
 
+![De startpagina van de inschrijvingssite](img/deelnemers-start.png)
+
 Op de startpagina en onder **Reglement** staan de regels van dit jaar. De belangrijkste:
 
 - Je schrijft in tussen de openings- en sluitingsdatum, of tot het maximum aantal projecten bereikt is.
@@ -30,6 +32,8 @@ Zie je **Geen lopend event**, dan zijn de inschrijvingen nog niet open. Kom late
 7. Beantwoord de algemene vragen en vink de **verplichte toestemmingen** aan.
 8. Verstuur het formulier.
 
+![Het begin van het inschrijvingsformulier](img/deelnemers-inschrijven.png)
+
 ### Je e-mailadres bevestigen
 
 Na het versturen zie je **Check je e-mail**. Je krijgt een mail met een bevestigingslink. Klik erop om je inschrijving af te ronden. Pas daarna bestaat je account.
@@ -46,11 +50,15 @@ Er is geen wachtwoord. Je logt in met een link die we mailen:
 2. Vul je e-mailadres in en klik op **Stuur me een logincode, aub**.
 3. Open de mail en klik op de link. Je komt meteen op je projectpagina.
 
+![De pagina Inloggen](img/deelnemers-inloggen.png)
+
 Een loginlink is een beperkte tijd geldig. Is hij verlopen, vraag dan gewoon een nieuwe aan.
 
 ## Je project beheren
 
 Op de pagina **Project** zie je je project en de deelnemers.
+
+![De projectpagina van een projecteigenaar](img/deelnemers-project.png)
 
 ### Alleen de projecteigenaar kan
 
@@ -78,11 +86,15 @@ Voor een geldige inzending heb je 3 tot 5 foto's nodig. Zolang er geen foto's zi
 2. Kies je foto's (JPG, PNG of WebP; foto's van een iPhone in HEIC-formaat worden automatisch omgezet).
 3. Wacht tot de upload klaar is en verlaat de pagina niet zolang hij bezig is.
 
+![De pagina om foto's op te laden, met twee geüploade foto's](img/deelnemers-fotos.png)
+
 Je ziet hoeveel foto's je al hebt, bijvoorbeeld *3 / 5 foto's (min. 3)*. Een foto verwijderen kan zolang de organisatie hem nog niet gekozen heeft; gekozen foto's zijn vergrendeld.
 
 ## Je gegevens wijzigen
 
 Op de pagina **Gebruiker** pas je je persoonlijke gegevens aan. Je e-mailadres kan je niet wijzigen, want je logt ermee in. Moet het toch veranderen, contacteer dan de organisatie.
+
+![De pagina Gebruiker](img/deelnemers-gebruiker.png)
 
 ## Op de evenementdag
 

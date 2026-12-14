@@ -6,11 +6,15 @@ Voor juryleden die op de evenementdag projecten beoordelen. Je gebruikt de jury-
 
 Je krijgt van de organisatie een gebruikersnaam en een wachtwoord. Vul ze in op het inlogscherm (**Username** en **Password**) en meld je aan. Deel je login niet met andere juryleden: elke stem wordt aan jouw account gekoppeld.
 
+![Het inlogscherm van de jury-app](img/jury-inloggen.png)
+
 ## Talen kiezen
 
 Na het inloggen kies je onder **Project languages** in welke talen je projecten wil beoordelen (Nederlands, Frans, Engels). Je krijgt alleen projecten die in die talen worden voorgesteld. Klik op **Confirm selection**.
 
 Later wisselen kan via **Change project languages**.
+
+![Talen kiezen in de jury-app](img/jury-talen.png)
 
 ## De stembalk
 
@@ -34,6 +38,8 @@ De app toont telkens één project dat nog weinig stemmen heeft, met de projectn
 Kan je een project niet beoordelen (bijvoorbeeld omdat de deelnemers er niet zijn), klik dan op **Skip project** en bevestig met **Yes, skip**. Het project komt later terug bij jou of een ander jurylid.
 
 Herlaad je de pagina, dan blijf je bij hetzelfde project.
+
+![Een project beoordelen, met de stembalk bovenaan](img/jury-stemmen.png)
 
 ## Klaar
 

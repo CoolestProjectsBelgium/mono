@@ -57,6 +57,17 @@ const pages = readdirSync(GUIDE_DIR)
   .filter((name) => name.endsWith('.md'))
   .sort();
 const guidePages = new Set(pages);
+// Screenshots are embedded, so the HTML in the temp dir needs no files next to it.
+function imageDataUri(src) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src)) return src;
+  const file = path.resolve(GUIDE_DIR, src);
+  if (!file.startsWith(`${GUIDE_DIR}${path.sep}`)) {
+    throw new Error(`Image outside the guide: ${src}`);
+  }
+  const type = path.extname(file) === '.png' ? 'image/png' : 'image/jpeg';
+  return `data:${type};base64,${readFileSync(file).toString('base64')}`;
+}
+
 const logoDataUri = `data:image/png;base64,${readFileSync(LOGO).toString('base64')}`;
 const work = mkdtempSync(path.join(os.tmpdir(), 'user-guide-'));
 mkdirSync(outDir, { recursive: true });
@@ -69,6 +80,7 @@ try {
       {
         guidePages,
         logoDataUri,
+        imageSrc: imageDataUri,
       },
     );
     const htmlFile = path.join(work, page.replace(/\.md$/, '.html'));

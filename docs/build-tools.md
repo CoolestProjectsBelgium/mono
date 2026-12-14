@@ -25,7 +25,7 @@ Pack monorepo apps into the layout Level27 components already expect, rsync them
 | `.github/workflows/deploy-prod.yml` | Push to `production` or **Run workflow** → `deploy-all --env prod` |
 | `node build_tools/bin/deploy.mjs --app api --env prod --dry-run` | Print prod targets; no SSH |
 | `npm run test:build-tools` | Unit tests |
-| `npm run docs:pdf` | Rebuilds `docs/gebruikers/pdf/*.pdf` from the Dutch user guide with headless Chrome (`CHROME_PATH`, or `google-chrome`/`chromium` on the PATH; not installed in the Dev Container, so run it on the host). Add `-- --out <dir>` to write elsewhere. Rerun and commit after every change to `docs/gebruikers/*.md` |
+| `npm run docs:pdf` | Rebuilds `docs/gebruikers/pdf/*.pdf` from the Dutch user guide with headless Chrome (`CHROME_PATH`, or `google-chrome`/`chromium` on the PATH; not installed in the Dev Container, so run it on the host). Add `-- --out <dir>` to write elsewhere. Rerun and commit after every change to `docs/gebruikers/*.md`. Screenshots are embedded from `docs/gebruikers/img/`; they were taken from the local dev stack with seed data (Dutch UI, seed accounts) |
 | `npm run deploy -- --app api --env dev` | Same single-app CLI via root script |
 | `build_tools/targets.json` | Component IDs, users, paths |
 | `build_tools/targets.local.json` | SSH host (gitignored) |

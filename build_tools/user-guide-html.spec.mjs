@@ -65,3 +65,11 @@ test('renders a printable Dutch document with rewritten links, tables and escape
   assert.match(html, /<img src="data:image\/png;base64,AAAA"/);
   assert.doesNotMatch(html, /<b>x<\/b>/);
 });
+
+test('image sources go through imageSrc', () => {
+  const html = renderGuideHtml('![De kaart](img/kaart.png)', {
+    guidePages: pages,
+    imageSrc: (src) => `data:image/png;base64,${src.length}`,
+  });
+  assert.match(html, /<img src="data:image\/png;base64,13" alt="De kaart">/);
+});

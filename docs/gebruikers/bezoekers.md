@@ -11,6 +11,8 @@ De startpagina toont alle projecten van het lopende evenement, gesorteerd op taf
 
 Alleen projecten met een toegewezen tafel staan in de gids.
 
+![De projectenlijst met één project opengeklapt](img/bezoekers-lijst.png)
+
 ## Het grondplan
 
 Kies bovenaan **Map** (terug naar de lijst met **List**). Je ziet het grondplan van de zaal met alle tafels.
@@ -19,6 +21,10 @@ Kies bovenaan **Map** (terug naar de lijst met **List**). Je ziet het grondplan 
 - Zoom en schuif zoals op een gewone kaart.
 - Tik op een tafel om het project te zien dat er staat.
 - Op een smartphone schuift de projectinfo onderaan open; op een computer verschijnt ze in een venster.
+
+![Het grondplan van de zaal](img/bezoekers-kaart.png)
+
+![Een project op het grondplan](img/bezoekers-kaart-project.png)
 
 ## QR-codes in de zaal
 

@@ -60,17 +60,27 @@ table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 9
 th, td { border: 1px solid #d1d5db; padding: 5px 7px; text-align: left; vertical-align: top; }
 th { background: #e6f7f6; }
 tr { break-inside: avoid; }
+main img { display: block; max-width: 100%; max-height: 150mm; margin: 8px auto 14px;
+  border: 1px solid #e5e7eb; border-radius: 6px; }
+main p:has(> img) { break-inside: avoid; }
 `;
 
 /**
  * @param {string} markdown
- * @param {{ guidePages: Set<string>, logoDataUri?: string }} options
+ * @param {{ guidePages: Set<string>, logoDataUri?: string, imageSrc?: (src: string) => string }} options
+ *   imageSrc maps an image path from the Markdown (e.g. img/jury.png) to what the PDF loads.
  */
-export function renderGuideHtml(markdown, { guidePages, logoDataUri }) {
+export function renderGuideHtml(
+  markdown,
+  { guidePages, logoDataUri, imageSrc },
+) {
   const env = {};
   const tokens = md.parse(markdown, env);
   for (const token of tokens) {
     for (const child of token.children ?? []) {
+      if (child.type === 'image' && imageSrc) {
+        child.attrSet('src', imageSrc(child.attrGet('src') ?? ''));
+      }
       if (child.type === 'link_open') {
         child.attrSet(
           'href',

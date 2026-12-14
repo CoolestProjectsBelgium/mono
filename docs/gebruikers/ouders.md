@@ -14,6 +14,10 @@ Voor ouders en voogden van jonge makers die deelnemen aan Coolest Projects Belgi
 3. Overloop samen de **verplichte toestemmingen** en de algemene vragen, zoals de toestemming om foto's te nemen.
 4. Na het versturen krijgt de deelnemer een bevestigingsmail. Help je kind om op de link te klikken; pas dan is de inschrijving rond.
 
+Het blok voor ouders of voogd verschijnt zodra je een geboortedatum kiest waarmee je kind jonger dan 16 is:
+
+![Het blok Informatie van je ouders/voogd op het inschrijvingsformulier](img/ouders-gegevens.png)
+
 ## Foto's en privacy
 
 - In de eventgids staat bij elk project een icoon dat toont of alle teamleden toestemming gaven om gefotografeerd te worden.
