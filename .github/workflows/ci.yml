@@ -9,6 +9,7 @@ on:
     branches-ignore:
       - test-env
       - production
+      - badges
   # Lets the deploy workflows run the same checks as a required first job.
   workflow_call:
 
@@ -57,16 +58,39 @@ jobs:
           npm run build --workspace=apps/registration
           npm run build --workspace=apps/eventguide
 
+      # Output is kept in test-output.log for the unit-test badge below.
+      # `shell: bash` turns on pipefail, so a failing suite still fails the step.
       - name: Test
+        shell: bash
         run: |
-          npm test --workspace=packages/database
-          npm test --workspace=apps/api
-          npm test --workspace=apps/admin
-          npm test --workspace=apps/voting
-          npm test --workspace=apps/registration
-          npm test --workspace=apps/eventguide
-          npm run archive-cpbe:test
-          npm run test:build-tools
+          {
+            npm test --workspace=packages/database
+            npm test --workspace=apps/api
+            npm test --workspace=apps/admin
+            npm test --workspace=apps/voting
+            npm test --workspace=apps/registration
+            npm test --workspace=apps/eventguide
+            npm run archive-cpbe:test
+            npm run test:build-tools
+          } 2>&1 | tee test-output.log
+
+      # The badge never fails CI. On main, test-badge.yml picks up the artifact
+      # and publishes it to the badges branch (this workflow stays read-only,
+      # since the deploy workflows call it with contents: read).
+      - name: Count tests
+        continue-on-error: true
+        run: |
+          node build_tools/bin/count-tests.mjs test-output.log > tests.json
+          echo "Unit tests: $(node -p "require('./tests.json').message")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test count
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-counts
+          path: tests.json
+          retention-days: 7
 
       # Fails only on critical advisories for now; tighten to `high` once the
       # remaining framework majors (see docs/security-assessment-2026-09.md H7)
