@@ -11,10 +11,13 @@ Deze handleiding legt per type gebruiker uit hoe je de Coolest Projects-toepassi
 | Jurylid op de dag van het evenement | De jury-app | [Juryleden](jury.md) |
 | Bezoeker van het evenement | De eventgids | [Bezoekers](bezoekers.md) |
 | Organisator of vrijwilliger met een beheerdersaccount | Het beheerpaneel (admin) | [Organisatoren](organisatoren.md) |
+| Organisator die de jurystemming leidt | Het beheerpaneel: Voting Overview | [Stemming beheren](stemming.md) |
+| Organisator die de projectfoto's kiest | Het beheerpaneel: Picture Selector | [Foto's bevestigen](fotos.md) |
+| Organisator die de schermen in de zaal verzorgt | Het beheerpaneel: Presentation | [Presentatieschermen beheren](presentatie.md) |
 
 ## Om af te drukken of door te sturen
 
-Elke pagina bestaat ook als PDF in de map [pdf/](pdf/): `overzicht.pdf` (deze pagina), `deelnemers.pdf`, `ouders.pdf`, `jury.pdf`, `bezoekers.pdf` en `organisatoren.pdf`.
+Elke pagina bestaat ook als PDF in de map [pdf/](pdf/): `overzicht.pdf` (deze pagina), `deelnemers.pdf`, `ouders.pdf`, `jury.pdf`, `bezoekers.pdf`, `organisatoren.pdf`, `stemming.pdf`, `fotos.pdf` en `presentatie.pdf`.
 
 ## De toepassingen
 

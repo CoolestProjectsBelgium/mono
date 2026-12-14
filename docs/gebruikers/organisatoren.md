@@ -22,6 +22,14 @@ Het dashboard toont de cijfers van het evenement (inschrijvingen, wachtlijst, ge
 
 ![Het dashboard met de tijdlijn van het evenement](img/organisatoren-dashboard.png)
 
+## Uitgebreide handleidingen
+
+| Taak | Handleiding |
+|------|-------------|
+| De jurystemming leiden op de evenementdag | [Stemming beheren](stemming.md) |
+| De projectfoto's nakijken en kiezen | [Foto's bevestigen](fotos.md) |
+| De schermen in de zaal en hun dia's | [Presentatieschermen beheren](presentatie.md) |
+
 ## 1. Evenement voorbereiden
 
 - **System → Events** (`super_admin`): maak het evenement aan met de belangrijke data: inschrijvingen open en dicht, projectdeadline, evenementdag, begin en einde van de stemming, maximum aantal projecten, leeftijdsgrenzen en de maximale bestandsgrootte van foto's.
@@ -55,12 +63,12 @@ Gebruik dit alleen voor wie zelf niet kan inschrijven, en log uit op het beheerp
 
 ## 3. Evenementdag voorbereiden
 
-- **Picture Selector**: kies per project de foto die in de eventgids en op de schermen komt. Een gekozen foto kan de deelnemer niet meer verwijderen.
+- **Picture Selector**: kies per project de foto die in de eventgids en op de schermen komt. Een gekozen foto kan de deelnemer niet meer verwijderen. Zie [Foto's bevestigen](fotos.md).
 - **Projects Participants → Attachments**: foto's bekijken of zelf een foto toevoegen. Met **Create new** kies je een project en een bestand, en vink je aan of de foto *Confirmed* (gekozen) of *Internal* (alleen intern) is.
 - **Venue Seating → Tables**: de tafels van de zaal.
 - **Tables** onder *Pages* (*Table assignments*): kies per project een tafel. Groepeer op type, organisatie of taal om projecten die bij elkaar passen naast elkaar te zetten. Alleen projecten met een tafel verschijnen in de eventgids en de jury-app.
 - **Floorplans**: laad het grondplan op als SVG (export uit Visio, met tafels als `table_XX`). Kies **Use for this event** om het in de eventgids te tonen.
-- **Presentation Assets** en **Presentation** onder *Pages*: logo's en afbeeldingen voor de schermen in de zaal, en de dia's zelf, met een voorbeeld. Een dia kan een QR-code tonen die naar het project in de eventgids leidt.
+- **Presentation Assets** en **Presentation** onder *Pages*: logo's en afbeeldingen voor de schermen in de zaal, en de dia's zelf, met een voorbeeld. Een dia kan een QR-code tonen die naar het project in de eventgids leidt. Zie [Presentatieschermen beheren](presentatie.md).
 - **Presentation → Presentation Checkins**: de schermen (Raspberry Pi's) die zich melden. *Stale* betekent dat een scherm meer dan 15 minuten niets van zich liet horen; **Delete stale Pis** ruimt die op. De technische installatie staat in [presentation.md](../apps/presentation.md).
 
 ![Picture Selector: per project de foto kiezen](img/organisatoren-fotos.png)
@@ -69,7 +77,7 @@ Gebruik dit alleen voor wie zelf niet kan inschrijven, en log uit op het beheerp
 
 ## 4. Evenementdag: de stemming
 
-Op **Voting Overview**:
+Op **Voting Overview** (stap voor stap in [Stemming beheren](stemming.md)):
 
 - Start de stemming voor een bepaalde duur. De juryleden zien de aftelling meteen.
 - Verleng een lopende stemming met +5, +15 of een eigen aantal minuten.
