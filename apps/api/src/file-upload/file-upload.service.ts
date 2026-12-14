@@ -11,6 +11,18 @@ import {
 } from '@coolestprojects/database';
 import sharp from 'sharp';
 
+/** `Attachment.name` is a STRING(50) column. */
+const ATTACHMENT_NAME_MAX = 50;
+
+/** The original filename, shortened to fit `Attachment.name` with its extension kept. */
+export function attachmentDisplayName(originalName: string): string {
+  if (originalName.length <= ATTACHMENT_NAME_MAX) {
+    return originalName;
+  }
+  const ext = path.extname(originalName).slice(0, 10);
+  return originalName.slice(0, ATTACHMENT_NAME_MAX - ext.length) + ext;
+}
+
 @Injectable()
 export class FileUploadService {
   public constructor(
@@ -28,14 +40,6 @@ export class FileUploadService {
   }
 
   async saveFile(userId: number, file: MulterFile): Promise<void> {
-    if (!file.buffer) {
-      throw new Error('File Error');
-    }
-
-    if (!process.env.UPLOAD_ROOT) {
-      throw new Error('UPLOAD_ROOT environment variable is not set');
-    }
-
     const project = await this.userProjectModel.findOne({
       where: { userId, deletedAt: null, isOwner: true },
       include: [Event, Project],
@@ -44,10 +48,40 @@ export class FileUploadService {
       throw new Error('Owner not found');
     }
 
+    await this.storeAttachment(
+      {
+        eventId: project.eventId,
+        eventFolderName: project.event.folderName,
+        projectId: project.project.id,
+      },
+      file,
+      { confirmed: false, internal: false },
+    );
+  }
+
+  /**
+   * Saves a file as one of a project's attachments: the file and a 200x200
+   * webp thumbnail go to `UPLOAD_ROOT/<event folder>/project_<id>/` under a
+   * random name, and an `Attachment` row points at both. Used for
+   * participants' own uploads and for staff uploads from the admin.
+   */
+  async storeAttachment(
+    target: { eventId: number; eventFolderName: string; projectId: number },
+    file: MulterFile,
+    flags: { confirmed: boolean; internal: boolean },
+  ): Promise<Attachment> {
+    if (!file.buffer) {
+      throw new Error('File Error');
+    }
+
+    if (!process.env.UPLOAD_ROOT) {
+      throw new Error('UPLOAD_ROOT environment variable is not set');
+    }
+
     const folderPath = path.join(
       process.env.UPLOAD_ROOT,
-      project.event.folderName,
-      `project_${project.project.id}`,
+      target.eventFolderName,
+      `project_${target.projectId}`,
     );
 
     mkdirSync(folderPath, { recursive: true });
@@ -61,16 +95,16 @@ export class FileUploadService {
     const thumbnailName = 'thumbnail_' + filename;
     await fs.writeFile(path.join(folderPath, thumbnailName), thumbnailBuffer);
 
-    await this.attachmentModel.create({
-      eventId: project.eventId,
-      projectId: project.project.id,
-      name: file.originalname,
+    return this.attachmentModel.create({
+      eventId: target.eventId,
+      projectId: target.projectId,
+      name: attachmentDisplayName(file.originalname),
       size: file.size,
       mimetype: file.mimetype,
       filepath: filepath,
       thumbnailPath: path.join(folderPath, thumbnailName),
-      confirmed: false,
-      internal: false,
+      confirmed: flags.confirmed,
+      internal: flags.internal,
     });
   }
 

@@ -38,6 +38,10 @@ const Components = {
     'TwoFactorSetup',
     './two-factor/TwoFactorSetup.tsx',
   ),
+  AttachmentUpload: componentLoader.add(
+    'AttachmentUpload',
+    './attachments/AttachmentUpload.tsx',
+  ),
   RegisterUser: componentLoader.add(
     'RegisterUser',
     './registration/RegisterUser.tsx',

@@ -42,6 +42,8 @@ describe('AdminService floorplans', () => {
   const userModel = { findOne: vi.fn() };
   const userProjectModel = { findOne: vi.fn() };
   const presentationSlideModel = { findOne: vi.fn() };
+  const projectModel = { findOne: vi.fn() };
+  const fileUploadService = { storeAttachment: vi.fn() };
   const presentationService = {
     listSlides: vi.fn(),
     getSlideHtml: vi.fn(),
@@ -55,6 +57,8 @@ describe('AdminService floorplans', () => {
     userProjectModel as never,
     presentationSlideModel as never,
     presentationService as never,
+    projectModel as never,
+    fileUploadService as never,
   );
 
   beforeEach(() => {
@@ -623,5 +627,104 @@ describe('AdminService floorplans', () => {
       });
       expect(result).toEqual({ html: '<html>draft</html>' });
     });
+  });
+});
+
+describe('AdminService attachment uploads', () => {
+  const projectModel = { findOne: vi.fn() };
+  const fileUploadService = { storeAttachment: vi.fn() };
+  const service = new AdminService(
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    projectModel as never,
+    fileUploadService as never,
+  );
+  const event = {
+    folderName: 'cp2026',
+    maxFileSize: 1000,
+    allowedMimeTypes: ['image/png', 'image/jpeg'],
+  };
+  const photo = () => makeFile({ buffer: Buffer.from('png-bytes') });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('stores the file for a project of the staff event with the chosen flags', async () => {
+    projectModel.findOne.mockResolvedValue({ id: 12, event });
+    fileUploadService.storeAttachment.mockResolvedValue({ id: 99 });
+    const file = photo();
+
+    await expect(
+      service.uploadAttachment(
+        4,
+        { projectId: '12', confirmed: 'true', internal: 'false' },
+        file,
+      ),
+    ).resolves.toEqual({ id: 99 });
+
+    expect(projectModel.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 12, eventId: 4, deletedAt: null },
+      }),
+    );
+    expect(fileUploadService.storeAttachment).toHaveBeenCalledWith(
+      { eventId: 4, eventFolderName: 'cp2026', projectId: 12 },
+      file,
+      { confirmed: true, internal: false },
+    );
+  });
+
+  it('leaves both flags off when the form omits them', async () => {
+    projectModel.findOne.mockResolvedValue({ id: 12, event });
+    fileUploadService.storeAttachment.mockResolvedValue({ id: 1 });
+
+    await service.uploadAttachment(4, { projectId: '12' }, photo());
+
+    expect(fileUploadService.storeAttachment).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { confirmed: false, internal: false },
+    );
+  });
+
+  it('rejects a request without a file', async () => {
+    await expect(
+      service.uploadAttachment(4, { projectId: '12' }, undefined),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(projectModel.findOne).not.toHaveBeenCalled();
+  });
+
+  it('rejects a project outside the staff event', async () => {
+    projectModel.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.uploadAttachment(4, { projectId: '12' }, photo()),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(fileUploadService.storeAttachment).not.toHaveBeenCalled();
+  });
+
+  it('applies the event file type and size limits', async () => {
+    projectModel.findOne.mockResolvedValue({ id: 12, event });
+
+    await expect(
+      service.uploadAttachment(
+        4,
+        { projectId: '12' },
+        makeFile({ buffer: Buffer.from('x'), mimetype: 'application/pdf' }),
+      ),
+    ).rejects.toThrow('Invalid file type: application/pdf');
+    await expect(
+      service.uploadAttachment(
+        4,
+        { projectId: '12' },
+        makeFile({ buffer: Buffer.alloc(1001) }),
+      ),
+    ).rejects.toThrow('File too large');
+    expect(fileUploadService.storeAttachment).not.toHaveBeenCalled();
   });
 });

@@ -20,6 +20,11 @@ import { FloorplansOverviewDto } from '../dto/floorplans-overview.dto';
 import { MailTemplateContextRequestDto } from '../dto/mail-template-context.dto';
 import { PresentationAssetsOverviewDto } from '../dto/presentation-assets.dto';
 import { MulterFile } from '../file-upload/multer-file.type';
+import { FileUploadService } from '../file-upload/file-upload.service';
+import {
+  AdminAttachmentUploadDto,
+  AdminAttachmentUploadResultDto,
+} from '../dto/admin-attachment-upload.dto';
 import {
   getFloorplanDir,
   resolveFloorplanFilePath,
@@ -105,7 +110,56 @@ export class AdminService {
     @InjectModel(PresentationSlide)
     private readonly presentationSlideModel: typeof PresentationSlide,
     private readonly presentationService: PresentationService,
+    @InjectModel(Project)
+    private readonly projectModel: typeof Project,
+    private readonly fileUploadService: FileUploadService,
   ) {}
+
+  /**
+   * A staff upload from the admin's "Create new" attachment form. The project
+   * must belong to the staff member's event, and the file must pass the same
+   * event limits (type and size) as a participant's own upload. Stored like
+   * a participant upload (file plus thumbnail on the API's disk).
+   */
+  async uploadAttachment(
+    eventId: number,
+    body: AdminAttachmentUploadDto,
+    file: MulterFile | undefined,
+  ): Promise<AdminAttachmentUploadResultDto> {
+    if (!file?.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('No file uploaded');
+    }
+
+    const project = await this.projectModel.findOne({
+      where: { id: Number(body.projectId), eventId, deletedAt: null },
+      include: [Event],
+    });
+    if (!project) {
+      throw new NotFoundException('Project not found in this event');
+    }
+
+    const { event } = project;
+    if (file.size > event.maxFileSize) {
+      throw new BadRequestException(
+        `File too large. Max allowed is ${event.maxFileSize} bytes`,
+      );
+    }
+    if (!event.allowedMimeTypes.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Invalid file type: ${file.mimetype}. Allowed: ${event.allowedMimeTypes.join(', ')}`,
+      );
+    }
+
+    const attachment = await this.fileUploadService.storeAttachment(
+      { eventId, eventFolderName: event.folderName, projectId: project.id },
+      file,
+      {
+        confirmed: body.confirmed === 'true',
+        internal: body.internal === 'true',
+      },
+    );
+    return { id: attachment.id };
+  }
 
   async listFloorplans(eventId: number): Promise<FloorplansOverviewDto> {
     const floorplanDir = getFloorplanDir();
