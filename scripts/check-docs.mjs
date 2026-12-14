@@ -55,6 +55,9 @@ const LINK_CHECK_ROOTS = [
   'docs/architecture.md',
   'docs/local-setup.md',
   'docs/build-tools.md',
+  ...['README', 'deelnemers', 'ouders', 'jury', 'bezoekers', 'organisatoren'].map(
+    (name) => `docs/gebruikers/${name}.md`,
+  ),
   ...WORKSPACES.apps.map((name) => `docs/apps/${name}.md`),
   ...WORKSPACES.packages.map((name) => `docs/packages/${name}.md`),
   ...WORKSPACES.apps.map((name) => `apps/${name}/README.md`),
