@@ -154,6 +154,20 @@ const start = async () => {
 
   const admin = new AdminJS({
     rootPath,
+    // Titles of custom actions: AdminJS 7 reads them from here, not from an
+    // action's `label` option.
+    locale: {
+      language: 'en',
+      availableLanguages: ['en'],
+      translations: {
+        en: {
+          actions: {
+            loginAsUser: 'Log in as user',
+            deleteStale: 'Delete stale Pis',
+          },
+        },
+      },
+    },
     branding: async (currentAdmin?: AdminUser) => {
       const eventId = currentAdmin?.eventId;
       const currentEvent = eventId
