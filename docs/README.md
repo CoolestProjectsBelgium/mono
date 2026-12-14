@@ -6,6 +6,7 @@ Source of truth for Coolest Projects monorepo architecture and per-package orien
 
 ## Cross-cutting
 
+- [gebruikers/](gebruikers/README.md) — gebruikershandleiding in het Nederlands per persona (deelnemers, ouders, jury, bezoekers, organisatoren)
 - [architecture.md](architecture.md) — monorepo map, dependencies, key flows
 - [local-setup.md](local-setup.md) — Dev Container and local URLs
 - [build-tools.md](build-tools.md) — Level27 publish CLI (`build_tools/`)
