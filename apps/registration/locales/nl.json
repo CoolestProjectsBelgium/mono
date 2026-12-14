@@ -251,5 +251,9 @@
     "title": "Dit project verwijderen?",
     "confirm": "Weet je zeker dat je \"{projectName}\" wilt verwijderen? Het project wordt verborgen in de registratie. Je gegevens blijven bewaard en kunnen door een beheerder worden hersteld.",
     "confirmButton": "Project verwijderen"
+  },
+  "impersonation": {
+    "banner": "Je bent ingelogd als deze deelnemer via de admin (door {staff}). Alles wat je wijzigt, wordt bewaard alsof de deelnemer het zelf deed.",
+    "logout": "Uitloggen"
   }
 }

@@ -5,6 +5,7 @@ export const AUTH_STORAGE_KEY = 'cp-auth'
 export type StoredAuth = {
   expires?: string
   language?: 'nl' | 'fr' | 'en'
+  impersonatedBy?: string | null
 }
 
 export function normalizeExpires(expires: string | Date | null | undefined): string | null {
@@ -67,6 +68,9 @@ function applyStoredAuthToStore(
   if (parsed.language) {
     authStore.language = parsed.language
   }
+  authStore.impersonatedBy = typeof parsed.impersonatedBy === 'string' && parsed.impersonatedBy
+    ? parsed.impersonatedBy
+    : null
   return authStore.isLoggedIn
 }
 

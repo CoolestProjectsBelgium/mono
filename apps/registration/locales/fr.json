@@ -249,5 +249,9 @@
     "title": "Supprimer ce projet ?",
     "confirm": "Es-tu sûr·e de vouloir supprimer « {projectName} » ? Le projet sera masqué dans l'inscription. Tes données sont conservées et pourront être restaurées par un administrateur.",
     "confirmButton": "Supprimer le projet"
+  },
+  "impersonation": {
+    "banner": "Vous êtes connecté·e en tant que ce participant via l'admin (par {staff}). Tout ce que vous modifiez est enregistré comme si le participant l'avait fait.",
+    "logout": "Se déconnecter"
   }
 }

@@ -83,6 +83,27 @@ describe('LoginController', () => {
     expect(req.user).toBe(user);
   });
 
+  it('reports the staff member for a login-as token from the admin', async () => {
+    (verify as Mock).mockReturnValue({
+      userID: 7,
+      impersonatedBy: 'staff@example.test',
+    });
+    userModel.findByPk.mockResolvedValue({ id: 7, language: 'fr' });
+
+    const result = await controller.activateLogin({ jwt: 'token' }, {});
+
+    expect(result.impersonatedBy).toBe('staff@example.test');
+  });
+
+  it('leaves impersonatedBy out of an ordinary login', async () => {
+    (verify as Mock).mockReturnValue({ userID: 7 });
+    userModel.findByPk.mockResolvedValue({ id: 7, language: 'nl' });
+
+    const result = await controller.activateLogin({ jwt: 'token' }, {});
+
+    expect(result).not.toHaveProperty('impersonatedBy');
+  });
+
   it('rejects invalid login tokens', async () => {
     (verify as Mock).mockImplementation(() => {
       throw new Error('invalid');
