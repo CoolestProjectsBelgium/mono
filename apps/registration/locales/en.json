@@ -251,5 +251,9 @@
     "title": "Delete this project?",
     "confirm": "Are you sure you want to remove \"{projectName}\"? The project will be hidden from registration. Your data is kept and may be restored by an administrator.",
     "confirmButton": "Delete project"
+  },
+  "impersonation": {
+    "banner": "You are logged in as this participant from the admin (by {staff}). Everything you change is saved as if they did it.",
+    "logout": "Log out"
   }
 }

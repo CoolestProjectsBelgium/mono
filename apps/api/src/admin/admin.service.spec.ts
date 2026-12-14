@@ -59,6 +59,7 @@ describe('AdminService floorplans', () => {
     presentationService as never,
     projectModel as never,
     fileUploadService as never,
+    {} as never,
   );
 
   beforeEach(() => {
@@ -642,6 +643,7 @@ describe('AdminService attachment uploads', () => {
     {} as never,
     projectModel as never,
     fileUploadService as never,
+    {} as never,
   );
   const event = {
     folderName: 'cp2026',
@@ -726,5 +728,54 @@ describe('AdminService attachment uploads', () => {
       ),
     ).rejects.toThrow('File too large');
     expect(fileUploadService.storeAttachment).not.toHaveBeenCalled();
+  });
+});
+
+describe('AdminService login as user', () => {
+  const userModel = { findOne: vi.fn() };
+  const tokensService = { generateLoginAsToken: vi.fn() };
+  const service = new AdminService(
+    {} as never,
+    {} as never,
+    userModel as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    tokensService as never,
+  );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tokensService.generateLoginAsToken.mockReturnValue('signed.token');
+  });
+
+  it("builds a login link in the user's language for a user of the staff event", async () => {
+    userModel.findOne.mockResolvedValue({ id: 7, language: 'fr' });
+    const before = Date.now();
+
+    const link = await service.createLoginAsLink(4, 7, 'staff@example.test');
+
+    expect(userModel.findOne).toHaveBeenCalledWith({
+      where: { id: 7, eventId: 4 },
+    });
+    expect(tokensService.generateLoginAsToken).toHaveBeenCalledWith(
+      7,
+      'staff@example.test',
+    );
+    expect(link.url).toMatch(/\/fr\/login\?token=signed\.token$/);
+    const expiresIn = Date.parse(link.expiresAt) - before;
+    expect(expiresIn).toBeGreaterThan(290_000);
+    expect(expiresIn).toBeLessThanOrEqual(301_000);
+  });
+
+  it('rejects a user of another event', async () => {
+    userModel.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.createLoginAsLink(4, 7, 'staff@example.test'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(tokensService.generateLoginAsToken).not.toHaveBeenCalled();
   });
 });

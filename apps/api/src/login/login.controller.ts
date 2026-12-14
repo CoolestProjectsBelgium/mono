@@ -64,7 +64,11 @@ export class LoginController {
     @Body() loginActivateDto: LoginActivateDto,
     @Request() req: { user?: User },
   ): Promise<LoginDto> {
-    let payload: { registrationID?: number; userID?: number };
+    let payload: {
+      registrationID?: number;
+      userID?: number;
+      impersonatedBy?: unknown;
+    };
     try {
       payload = verify(
         loginActivateDto.jwt,
@@ -72,6 +76,7 @@ export class LoginController {
       ) as {
         registrationID?: number;
         userID?: number;
+        impersonatedBy?: unknown;
       };
     } catch {
       throw new UnauthorizedException('Invalid token');
@@ -91,7 +96,16 @@ export class LoginController {
     }
 
     req.user = user;
-    return this.buildLoginDto(user);
+    const login = this.buildLoginDto(user);
+    // A "Log in as user" token from the admin (TokensService.generateLoginAsToken).
+    if (
+      payload.userID &&
+      typeof payload.impersonatedBy === 'string' &&
+      payload.impersonatedBy
+    ) {
+      login.impersonatedBy = payload.impersonatedBy;
+    }
+    return login;
   }
 
   @Post('logout')

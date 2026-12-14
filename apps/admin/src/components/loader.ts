@@ -42,6 +42,7 @@ const Components = {
     'AttachmentUpload',
     './attachments/AttachmentUpload.tsx',
   ),
+  LoginAsUser: componentLoader.add('LoginAsUser', './users/LoginAsUser.tsx'),
   RegisterUser: componentLoader.add(
     'RegisterUser',
     './registration/RegisterUser.tsx',

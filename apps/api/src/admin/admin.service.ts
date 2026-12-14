@@ -34,7 +34,17 @@ import {
   isProcessedSvgCorrupt,
   processVisioSvg,
 } from '../eventguide/process-visio-svg';
-import { buildMailContext, PREVIEW_TOKEN } from '../mailer/mail-context';
+import {
+  buildLoginUrl,
+  buildMailContext,
+  PREVIEW_TOKEN,
+  registrationAppUrl,
+} from '../mailer/mail-context';
+import {
+  LOGIN_AS_TOKEN_TTL_SECONDS,
+  TokensService,
+} from '../tokens/tokens.service';
+import { LoginAsLinkDto } from '../dto/login-as-link.dto';
 import {
   getPresentationAssetsDir,
   getPresentationDir,
@@ -113,7 +123,34 @@ export class AdminService {
     @InjectModel(Project)
     private readonly projectModel: typeof Project,
     private readonly fileUploadService: FileUploadService,
+    private readonly tokensService: TokensService,
   ) {}
+
+  /**
+   * "Log in as user" from the admin: a login link for a participant of the
+   * staff member's event, the same link a login mail carries, but valid for
+   * only a few minutes. Opening it logs the browser in as that user.
+   */
+  async createLoginAsLink(
+    eventId: number,
+    userId: number,
+    staffEmail: string,
+  ): Promise<LoginAsLinkDto> {
+    const user = await this.userModel.findOne({
+      where: { id: userId, eventId },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found in this event');
+    }
+
+    const token = this.tokensService.generateLoginAsToken(user.id, staffEmail);
+    return {
+      url: buildLoginUrl(registrationAppUrl(), user.language ?? 'nl', token),
+      expiresAt: new Date(
+        Date.now() + LOGIN_AS_TOKEN_TTL_SECONDS * 1000,
+      ).toISOString(),
+    };
+  }
 
   /**
    * A staff upload from the admin's "Create new" attachment form. The project

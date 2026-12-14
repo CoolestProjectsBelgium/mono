@@ -138,6 +138,8 @@ export interface LoginDto {
   api_key: string
   expires: string
   language: 'nl' | 'fr' | 'en'
+  /** Staff member who logged in as this user from the admin, if any. */
+  impersonatedBy?: string
 }
 
 export interface LoginMailDto {

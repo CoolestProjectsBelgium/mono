@@ -21,6 +21,7 @@ export default defineNuxtPlugin({
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
         expires: state.expires,
         language: state.language,
+        impersonatedBy: state.impersonatedBy,
       }))
     })
 

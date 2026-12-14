@@ -26,6 +26,27 @@ describe('auth-storage', () => {
     localStorage.clear()
   })
 
+  it('hydrateAuthStoreFromStorage restores the admin login-as mark', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+      expires: '2099-01-01T00:00:00.000Z',
+      language: 'nl',
+      impersonatedBy: 'staff@example.test',
+    }))
+
+    expect(hydrateAuthStoreFromStorage()).toBe(true)
+    expect(useAuthStore().impersonatedBy).toBe('staff@example.test')
+  })
+
+  it('hydrateAuthStoreFromStorage leaves the mark empty for an ordinary session', () => {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+      expires: '2099-01-01T00:00:00.000Z',
+      language: 'nl',
+    }))
+
+    expect(hydrateAuthStoreFromStorage()).toBe(true)
+    expect(useAuthStore().impersonatedBy).toBeNull()
+  })
+
   it('readStoredAuth returns null when storage is empty', () => {
     expect(readStoredAuth()).toBeNull()
   })

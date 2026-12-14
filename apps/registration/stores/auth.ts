@@ -6,6 +6,8 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     expires: null as string | null,
     language: 'nl' as 'nl' | 'fr' | 'en',
+    /** Staff member who opened this session from the admin ("Log in as user"). */
+    impersonatedBy: null as string | null,
   }),
   getters: {
     isLoggedIn: (state) => {
@@ -18,12 +20,14 @@ export const useAuthStore = defineStore('auth', {
     setSession(login: LoginDto) {
       this.expires = normalizeExpires(login.expires)
       this.language = login.language
+      this.impersonatedBy = login.impersonatedBy || null
     },
     setExpires(expires: string | Date) {
       this.expires = normalizeExpires(expires)
     },
     clearSession() {
       this.expires = null
+      this.impersonatedBy = null
     },
   },
 })

@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   Req,
   Res,
@@ -20,6 +21,7 @@ import {
   AdminAttachmentUploadResultDto,
 } from '../dto/admin-attachment-upload.dto';
 import { FloorplansOverviewDto } from '../dto/floorplans-overview.dto';
+import { LoginAsLinkDto } from '../dto/login-as-link.dto';
 import { MailTemplateContextRequestDto } from '../dto/mail-template-context.dto';
 import { PresentationAssetsOverviewDto } from '../dto/presentation-assets.dto';
 import { PreviewPresentationSlideDraftDto } from '../dto/presentation-preview.dto';
@@ -32,6 +34,7 @@ import { MandatoryAdminCookieGuard } from '../auth/mandatory-admin-cookie.guard'
 interface AdminRequestUser {
   adminUser?: {
     eventId?: number;
+    email?: string;
   };
 }
 
@@ -116,6 +119,21 @@ export class AdminController {
     @UploadedFile() file: MulterFile | undefined,
   ): Promise<AdminAttachmentUploadResultDto> {
     return this.adminService.uploadAttachment(this.getEventId(req), body, file);
+  }
+
+  /** "Log in as user": a short-lived login link for a user of the staff event. */
+  @Post('users/:id/login-link')
+  @UseGuards(MandatoryAdminCookieGuard)
+  @ApiSecurity('csrf')
+  createLoginAsLink(
+    @Req() req: { user?: AdminRequestUser },
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<LoginAsLinkDto> {
+    return this.adminService.createLoginAsLink(
+      this.getEventId(req),
+      id,
+      req.user?.adminUser?.email ?? 'unknown',
+    );
   }
 
   @Get('presentation-assets')
