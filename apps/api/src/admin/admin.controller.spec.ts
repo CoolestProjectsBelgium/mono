@@ -16,6 +16,7 @@ describe('AdminController', () => {
     listPresentationAssets: vi.fn(),
     uploadPresentationAsset: vi.fn(),
     uploadAttachment: vi.fn(),
+    createLoginAsLink: vi.fn(),
     deletePresentationAsset: vi.fn(),
     getPresentationAssetFile: vi.fn(),
     listPresentationSlides: vi.fn(),
@@ -313,5 +314,23 @@ describe('AdminController', () => {
     ).resolves.toEqual({ id: 99 });
 
     expect(adminService.uploadAttachment).toHaveBeenCalledWith(4, body, file);
+  });
+
+  it('creates a login-as link for the logged-in event and staff member', async () => {
+    const link = { url: 'https://reg/login?token=t', expiresAt: 'soon' };
+    adminService.createLoginAsLink.mockResolvedValue(link);
+
+    await expect(
+      controller.createLoginAsLink(
+        { user: { adminUser: { eventId: 4, email: 'staff@example.test' } } },
+        7,
+      ),
+    ).resolves.toEqual(link);
+
+    expect(adminService.createLoginAsLink).toHaveBeenCalledWith(
+      4,
+      7,
+      'staff@example.test',
+    );
   });
 });

@@ -34,6 +34,7 @@ import {
 } from './features/export-only/index.js';
 import { registerUserHandler } from './components/registration/handler.js';
 import { attachmentNewHandler } from './components/attachments/handler.js';
+import { loginAsUserHandler } from './components/users/login-as-handler.js';
 import importExportFeature from '@adminjs/import-export';
 import loggerFeature, { createLoggerResource } from '@adminjs/logger';
 import {
@@ -602,7 +603,21 @@ const start = async () => {
       {
         resource: sequelize.models.User,
         features: [importExportFeature({ componentLoader }), auditLog()],
-        options: { navigation: navProjects },
+        options: {
+          navigation: navProjects,
+          actions: {
+            // Creates a short-lived login link (POST /admin/users/:id/login-link
+            // on the API) so staff can see the registration app as this
+            // participant. Every admin can use it; each link is audit-logged.
+            loginAsUser: {
+              actionType: 'record',
+              label: 'Log in as user',
+              icon: 'LogIn',
+              component: Components.LoginAsUser,
+              handler: loginAsUserHandler,
+            },
+          },
+        },
       },
       {
         resource: sequelize.models.UserProject,
