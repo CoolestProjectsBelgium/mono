@@ -168,7 +168,10 @@
     "body": "We sent a confirmation link to {email}. Click the link in that email to continue.",
     "spamHint": "Also check your spam folder if you don't see the email.",
     "loginCta": "Login",
-    "homeCta": "Back to homepage"
+    "homeCta": "Back to homepage",
+    "adminTitle": "Registration activated",
+    "adminBody": "The account for {email} is active. The participant gets a welcome email with a login link.",
+    "anotherCta": "Register another participant"
   },
   "noProject": {
     "message": "You don't have a project yet. Create one or join an existing project."
@@ -251,5 +254,9 @@
     "title": "Delete this project?",
     "confirm": "Are you sure you want to remove \"{projectName}\"? The project will be hidden from registration. Your data is kept and may be restored by an administrator.",
     "confirmButton": "Delete project"
+  },
+  "adminMode": {
+    "banner": "You are logged in as an administrator ({email}). Registrations you submit here are activated at once, without a confirmation email.",
+    "bannerNoEmail": "You are logged in as an administrator. Registrations you submit here are activated at once, without a confirmation email."
   }
 }

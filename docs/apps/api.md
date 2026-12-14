@@ -66,7 +66,7 @@ Global: `InfoInterceptor` on all responses.
 
 ### Registration
 
-`POST /registration` is public: `OptionalAdminCookieGuard` attaches an admin principal when a valid AdminJS cookie is present, but a missing or invalid cookie must not 401. `RegistrationService` creates `User`, `Registration`, related `Question*` / `Tshirt*` records. `gsm` / `gsm_guardian` are stored without spaces or separators (`STRING(13)` columns).
+`POST /registration` is public: `OptionalAdminCookieGuard` attaches an admin principal when a valid AdminJS cookie is present, but a missing or invalid cookie must not 401. With that staff session the registration skips the waiting list and the confirmation mail, is activated at once, and the response is the new user (anonymous callers get an empty body). `GET /admin/session` (`AdminSessionController`, same optional guard) → `{ isAdmin, email? }` lets the registration app show that it runs in this admin mode; an invalid or expired cookie is `isAdmin: false`. `RegistrationService` creates `User`, `Registration`, related `Question*` / `Tshirt*` records. `gsm` / `gsm_guardian` are stored without spaces or separators (`STRING(13)` columns).
 
 ### Login / session
 

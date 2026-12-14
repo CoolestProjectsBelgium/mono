@@ -128,7 +128,7 @@ describe('registration page submit', () => {
     await vi.waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith('/registration', expect.objectContaining({ method: 'POST' }))
     }, { timeout: 3000 })
-    expect(setRegistrationSuccessMock).toHaveBeenCalledWith('test@example.com')
+    expect(setRegistrationSuccessMock).toHaveBeenCalledWith('test@example.com', false)
     expect(navigateToMock).toHaveBeenCalledWith('/registration/success')
   })
 })

@@ -26,6 +26,9 @@ const i18n = createI18n({
         spamHint: 'Also check your spam folder if you don\'t see the email.',
         loginCta: 'Login',
         homeCta: 'Back to homepage',
+        adminTitle: 'Registration activated',
+        adminBody: 'The account for {email} is active.',
+        anotherCta: 'Register another participant',
       },
     },
   },
@@ -48,7 +51,7 @@ describe('registration success page', () => {
   })
 
   it('renders title and email when flash is present', async () => {
-    consumeRegistrationSuccessMock.mockReturnValue({ email: 'you@example.com' })
+    consumeRegistrationSuccessMock.mockReturnValue({ email: 'you@example.com', activated: false })
     const wrapper = await mountSuspended(RegistrationSuccessPage, {
       global: { plugins: [i18n] },
     })
@@ -58,5 +61,18 @@ describe('registration success page', () => {
       expect(wrapper.text()).toContain('Also check your spam folder')
     })
     expect(navigateToMock).not.toHaveBeenCalled()
+  })
+
+  it('says the registration is active when staff registered it', async () => {
+    consumeRegistrationSuccessMock.mockReturnValue({ email: 'kid@example.com', activated: true })
+    const wrapper = await mountSuspended(RegistrationSuccessPage, {
+      global: { plugins: [i18n] },
+    })
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Registration activated')
+      expect(wrapper.text()).toContain('kid@example.com')
+      expect(wrapper.text()).toContain('Register another participant')
+    })
+    expect(wrapper.text()).not.toContain('Check your email')
   })
 })

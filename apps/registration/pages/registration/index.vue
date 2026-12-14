@@ -257,7 +257,7 @@ async function onSubmit() {
   const result = await submitRegistration(draft.form)
   if (result.ok) {
     const email = draft.form.user.email
-    setRegistrationSuccess(email)
+    setRegistrationSuccess(email, result.activated)
     draft.reset()
     await navigateTo(localePath('/registration/success'))
   }

@@ -6,6 +6,7 @@
     >
       {{ $t('skipToContent') }}
     </a>
+    <AdminModeBanner />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

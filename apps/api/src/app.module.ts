@@ -64,6 +64,7 @@ import { VotingService } from './voting/voting.service';
 import { EmailLog, Log } from '@coolestprojects/database';
 import { AdminAuthenticationService } from './auth/adminauth.service';
 import { AdminController } from './admin/admin.controller';
+import { AdminSessionController } from './auth/admin-session.controller';
 import { AdminService } from './admin/admin.service';
 
 import configuration from './config/configuration.js';
@@ -175,6 +176,7 @@ import configuration from './config/configuration.js';
     EventguideController,
     PresentationController,
     AdminController,
+    AdminSessionController,
     CertificateController,
     ArchivingController,
   ],
