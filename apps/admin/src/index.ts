@@ -33,6 +33,7 @@ import {
   exportOnlyActions,
 } from './features/export-only/index.js';
 import { registerUserHandler } from './components/registration/handler.js';
+import { attachmentNewHandler } from './components/attachments/handler.js';
 import importExportFeature from '@adminjs/import-export';
 import loggerFeature, { createLoggerResource } from '@adminjs/logger';
 import {
@@ -585,6 +586,15 @@ const start = async () => {
               type: 'datetime',
               label: 'Deleted At',
               isVisible: { list: true, filter: true, show: true, edit: true },
+            },
+          },
+          actions: {
+            // "Create new" uploads a file (stored by the API with a
+            // thumbnail) instead of AdminJS's raw form, where staff had to
+            // type a file path. Editing an attachment stays the default form.
+            new: {
+              component: Components.AttachmentUpload,
+              handler: attachmentNewHandler,
             },
           },
         },

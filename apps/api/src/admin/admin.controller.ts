@@ -15,6 +15,10 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiCookieAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  AdminAttachmentUploadDto,
+  AdminAttachmentUploadResultDto,
+} from '../dto/admin-attachment-upload.dto';
 import { FloorplansOverviewDto } from '../dto/floorplans-overview.dto';
 import { MailTemplateContextRequestDto } from '../dto/mail-template-context.dto';
 import { PresentationAssetsOverviewDto } from '../dto/presentation-assets.dto';
@@ -99,6 +103,19 @@ export class AdminController {
       Number(id),
       file,
     );
+  }
+
+  /** Staff upload of a project attachment (the admin's "Create new" form). */
+  @Post('attachments')
+  @UseGuards(MandatoryAdminCookieGuard)
+  @ApiSecurity('csrf')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadAttachment(
+    @Req() req: { user?: AdminRequestUser },
+    @Body() body: AdminAttachmentUploadDto,
+    @UploadedFile() file: MulterFile | undefined,
+  ): Promise<AdminAttachmentUploadResultDto> {
+    return this.adminService.uploadAttachment(this.getEventId(req), body, file);
   }
 
   @Get('presentation-assets')

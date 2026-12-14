@@ -15,6 +15,7 @@ describe('AdminController', () => {
     uploadPresentationSlideImage: vi.fn(),
     listPresentationAssets: vi.fn(),
     uploadPresentationAsset: vi.fn(),
+    uploadAttachment: vi.fn(),
     deletePresentationAsset: vi.fn(),
     getPresentationAssetFile: vi.fn(),
     listPresentationSlides: vi.fn(),
@@ -289,5 +290,28 @@ describe('AdminController', () => {
       body,
     );
     expect(result).toEqual({ html: '<html>draft</html>' });
+  });
+
+  it('uploads an attachment for the logged-in event', async () => {
+    const file = {
+      fieldname: 'file',
+      originalname: 'photo.png',
+      encoding: '7bit',
+      mimetype: 'image/png',
+      size: 3,
+      buffer: Buffer.from('png'),
+    };
+    const body = { projectId: '12', confirmed: 'true' };
+    adminService.uploadAttachment.mockResolvedValue({ id: 99 });
+
+    await expect(
+      controller.uploadAttachment(
+        { user: { adminUser: { eventId: 4 } } },
+        body,
+        file,
+      ),
+    ).resolves.toEqual({ id: 99 });
+
+    expect(adminService.uploadAttachment).toHaveBeenCalledWith(4, body, file);
   });
 });

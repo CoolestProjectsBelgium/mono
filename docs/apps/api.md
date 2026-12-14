@@ -170,6 +170,10 @@ Staff-only routes on `AdminController` (`AuthGuard('mandatory-admin-cookie')` �
 
 The AdminJS Floorplans page handler proxies these endpoints server-side. Visio processing lives in `apps/api/src/eventguide/process-visio-svg.ts`.
 
+### Admin attachment upload
+
+- `POST /admin/attachments` (staff-only, same guard; multipart, see [Admin file uploads](#admin-file-uploads)) — fields `file`, `projectId`, and optional `confirmed`/`internal` (`'true'`/`'false'`, default false; `AdminAttachmentUploadDto`) → `{ id }` of the new `Attachment`. The project must belong to the staff member's event (404 otherwise), and the file must pass that event's `allowedMimeTypes` and `maxFileSize` (400), the same limits as a participant's `POST /projectinfo/attachments`. Stored by `FileUploadService.storeAttachment`, the same code as the participant upload: file plus 200x200 webp thumbnail under `UPLOAD_ROOT/<event folderName>/project_<id>/`. Used by the AdminJS Attachment **Create new** form ([admin.md](admin.md#key-resources)).
+
 ### Admin mail template context
 
 - `POST /admin/mail-templates/context` (staff-only, same guard) — `{ recordType: 'user' | 'registration', recordId?: number }` → the Handlebars context for that record (or, without `recordId`, its first record by `id`), built by `buildMailContext` (see Email templates above) with `PREVIEW_TOKEN` in place of a real JWT. No `eventId` parameter — the record's own event decides. The AdminJS EmailTemplates page handler proxies to this route instead of building context locally.
@@ -238,9 +242,9 @@ Only browser/Chromium-decodable image formats are accepted (`png`/`jpg`/`jpeg`/`
 
 ### Admin file uploads
 
-Every staff file upload (floorplan SVG, a slide's own `imagePath`, presentation assets) reaches these routes as real `multipart/form-data` — `FileInterceptor('file')` + `@UploadedFile()`, same mechanism `projectinfo`'s participant attachment upload uses — **not** a JSON body with base64-encoded content. Two differences from the participant upload:
+Every staff file upload (floorplan SVG, a slide's own `imagePath`, presentation assets, project attachments) reaches these routes as real `multipart/form-data` — `FileInterceptor('file')` + `@UploadedFile()`, same mechanism `projectinfo`'s participant attachment upload uses — **not** a JSON body with base64-encoded content. Two differences from the participant upload:
 
-- **No size limit and no `FileValidationInterceptor`.** The participant-facing attachment route validates `file.size`/`file.mimetype` against the uploader's `Event.maxFileSize`/`allowedMimeTypes` because it's exposed to a much less trusted caller. Admin uploads are gated by `MandatoryAdminCookieGuard` (admin/super_admin auth) alone; content is trusted, though floorplan/asset routes still enforce their own *functional* checks (valid SVG structure, a Chromium-decodable image format) — see the sections above.
+- **No size limit and no `FileValidationInterceptor`** (except `POST /admin/attachments`, which applies the event's limits itself — see [Admin attachment upload](#admin-attachment-upload)). The participant-facing attachment route validates `file.size`/`file.mimetype` against the uploader's `Event.maxFileSize`/`allowedMimeTypes` because it's exposed to a much less trusted caller. Admin uploads are gated by `MandatoryAdminCookieGuard` (admin/super_admin auth) alone; content is trusted, though floorplan/asset routes still enforce their own *functional* checks (valid SVG structure, a Chromium-decodable image format) — see the sections above.
 - **The request is multipart before it even reaches this app.** AdminJS's own Express router already parses every page-handler POST as multipart via `express-formidable` (`@adminjs/express`'s `buildRouter.js` wraps the whole router in it) — the AdminJS page handler in `apps/admin` reads the parsed file (`payload.file`, spooled to a temp path) and re-encodes it once into a real multipart request (`form-data` package) via `NestApiClient.postForm()`, forwarding it to the routes above. See [admin.md](admin.md#file-uploads) for that side. `buildAuthenticatedRouter`'s `formidableOptions` is set to `{ maxFileSize: Infinity }` in `apps/admin/src/index.ts` so formidable's own 200MB default doesn't reintroduce a cap.
 
 ### Admin presentation preview
