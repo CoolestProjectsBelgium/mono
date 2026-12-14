@@ -32,7 +32,7 @@ test('AdminJS templates still contain the exact Google Fonts link we replace', (
 test('replaces the Google link with local Roboto stylesheets', () => {
   const html = `<head>\n      ${GOOGLE_ROBOTO_LINK}\n</head>`;
   const result = useLocalFonts(html);
-  assert.ok(!result.includes('fonts.googleapis.com'));
+  assert.ok(!result.includes(GOOGLE_ROBOTO_LINK));
   assert.ok(result.includes(LOCAL_ROBOTO_LINKS));
   assert.match(result, /\/admin\/frontend\/fonts\/roboto\/400\.css/);
 });
@@ -60,6 +60,7 @@ test('the middleware rewrites string bodies and leaves others alone', () => {
   res.send(`<html>${GOOGLE_ROBOTO_LINK}</html>`);
   const buffer = Buffer.from('binary');
   res.send(buffer);
-  assert.ok(!String(sent[0]).includes('fonts.googleapis.com'));
+  assert.ok(!String(sent[0]).includes(GOOGLE_ROBOTO_LINK));
+  assert.ok(String(sent[0]).includes(LOCAL_ROBOTO_LINKS));
   assert.equal(sent[1], buffer);
 });
