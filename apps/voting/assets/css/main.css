@@ -1,4 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=League+Spartan:wght@600;700;800&display=swap');
+/* Fonts are self-hosted from the @fontsource packages (bundled by Vite), so
+   no request goes to Google Fonts. Same families and weights as before. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/league-spartan/600.css';
+@import '@fontsource/league-spartan/700.css';
+@import '@fontsource/league-spartan/800.css';
 
 @tailwind base;
 @tailwind components;

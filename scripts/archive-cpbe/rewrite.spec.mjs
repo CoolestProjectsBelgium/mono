@@ -115,6 +115,14 @@ test('rewriteVendorUrls replaces CDN links', () => {
   assert.match(rewriteVendorUrls(html), /\.\/vendor\/bootstrap\.min\.css/);
 });
 
+test('rewriteVendorUrls replaces the Bootstrap 4 CDN link of the 2021/2022 pages', () => {
+  const html =
+    '<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css" integrity="sha384-x">';
+  const result = rewriteVendorUrls(html);
+  assert.match(result, /href="\.\/vendor\/bootstrap-4\.4\.1\.min\.css"/);
+  assert.doesNotMatch(result, /stackpath/);
+});
+
 test('buildIndexHtml lists only kept years', () => {
   const html = buildIndexHtml([1, 6]);
   assert.match(html, /projects21\.html/);

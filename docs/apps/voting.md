@@ -12,6 +12,7 @@ Converted from the legacy [coolestproject-voting](https://github.com/CoolestProj
 - Tailwind CSS — same design tokens as registration (`primary` `#00AEA9`, `AppHeader` / `AppFooter` shell)
 - Pinia with persisted state (`language`, `project`, `auth`, `votingSession` stores)
 - Vitest (`@nuxt/test-utils`)
+- Fonts (Inter, League Spartan) are self-hosted from the `@fontsource` packages, imported in `assets/css/main.css` and bundled by Vite, so the app makes no request to Google Fonts
 
 ## Entrypoints
 

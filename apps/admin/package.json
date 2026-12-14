@@ -23,6 +23,7 @@
     "@adminjs/passwords": "^4.0.0",
     "@adminjs/sequelize": "^4.1.1",
     "@coolestprojects/database": "*",
+    "@fontsource/roboto": "^5.3.1",
     "adminjs": "^7.8.17",
     "axios": "^1.22.0",
     "axios-cookiejar-support": "^7.0.0",

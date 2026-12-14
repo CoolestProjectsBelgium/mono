@@ -15,6 +15,7 @@ Self-contained static archive of the public Coolest Projects Belgium project gal
 | Path / command | Role |
 |----------------|------|
 | `apps/cdj-web-int/` | Static site root (HTML, JS, `data/`, `vendor/`, `banners/`) |
+| `apps/cdj-web-int/vendor/` | Local copies of Bootstrap 5 (2023–2026 pages), Bootstrap 4.4.1 CSS (2021/2022 pages, same SRI hash as the old CDN link) and DOMPurify; `archive-cpbe` re-downloads them and rewrites the CDN links to these files |
 | `apps/cdj-web-int/banners/` | Year banners as `coolestprojects-website-20YY.png` (hyphens; `%20` in the filename 404s on Apache) |
 | `npm run archive-cpbe` | Download JSON, rewrite paths, fetch images, vendor assets |
 | `npm run archive-cpbe:test` | Unit tests for dump/rewrite helpers |

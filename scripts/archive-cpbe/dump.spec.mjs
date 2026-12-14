@@ -61,6 +61,7 @@ test('dumpGallery writes local JSON and downloads images', async () => {
     ['https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css', { status: 200, body: 'css' }],
     ['https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/js/bootstrap.bundle.min.js', { status: 200, body: 'js' }],
     ['https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js', { status: 200, body: 'purify' }],
+    ['https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css', { status: 200, body: 'css4' }],
     ['https://backend.coolestprojects.be/website/planning/0/projects.json', { status: 200, body: [] }],
     ['https://backend.coolestprojects.be/website/planning/6/projects.json', {
       status: 200,

@@ -17,6 +17,11 @@ import AdminJS, {
 import { Op } from 'sequelize';
 import connectSessionSequelize from 'connect-session-sequelize';
 import express from 'express';
+import {
+  ROBOTO_BASE_URL,
+  localFontsMiddleware,
+  robotoDir,
+} from './local-fonts.js';
 import session from 'express-session';
 import {
   canAccessResourceFieldFilter,
@@ -1030,6 +1035,10 @@ const start = async () => {
     // default cap (200MB) would otherwise apply to every page-handler POST.
     { maxFileSize: Infinity },
   );
+
+  // Roboto comes from the admin itself, not Google Fonts (see local-fonts.ts).
+  app.use(ROBOTO_BASE_URL, express.static(robotoDir(), { index: false }));
+  app.use(admin.options.rootPath, localFontsMiddleware);
 
   app.use('/api', eventLoginRouter);
 

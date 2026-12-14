@@ -11,6 +11,7 @@ Nuxt 4 SPA for Coolest Projects Belgium attendees on event day: browse all proje
 - Pinia for caching project data between list ↔ map navigation
 - Leaflet (`L.CRS.Simple`) for the venue floor plan
 - Vitest (`@nuxt/test-utils`)
+- Fonts (Inter, League Spartan) are self-hosted from the `@fontsource` packages, imported in `assets/css/main.css` and bundled by Vite, so the app makes no request to Google Fonts
 
 ## Entrypoints
 
