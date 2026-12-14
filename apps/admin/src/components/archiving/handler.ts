@@ -8,6 +8,16 @@ interface EventguideProjectsResponse {
 export interface ArchivingPageData {
   eventId: number;
   projectCount: number;
+  /**
+   * The API's archive download (`<API_BASE_URL>/archiving/projects`). The
+   * route lives on the API, not on this admin server, so the browser must be
+   * sent there; it carries the same admin cookie the handlers forward.
+   */
+  downloadUrl: string;
+}
+
+export function archiveDownloadUrl(apiBaseUrl: string): string {
+  return `${apiBaseUrl.replace(/\/+$/, '')}/archiving/projects`;
 }
 
 export const Handler = async (
@@ -25,5 +35,9 @@ export const Handler = async (
     `/eventguide/events/${eventId}/projects`,
   );
 
-  return { eventId, projectCount: response.data.projects.length };
+  return {
+    eventId,
+    projectCount: response.data.projects.length,
+    downloadUrl: archiveDownloadUrl(process.env.API_BASE_URL!),
+  };
 };

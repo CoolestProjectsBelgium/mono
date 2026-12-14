@@ -5,10 +5,6 @@ import type { ArchivingPageData } from './handler.js';
 
 const api = new ApiClient();
 
-function apiBaseUrl(): string {
-  return window.location.origin;
-}
-
 export const Archiving: React.FC = () => {
   const [data, setData] = useState<ArchivingPageData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,17 +50,19 @@ export const Archiving: React.FC = () => {
           embedded inline. No backend is needed to view it afterward.
         </Text>
         {data && (
-          <Text mb="lg">{data.projectCount} project(s) for this event.</Text>
+          <>
+            <Text mb="lg">{data.projectCount} project(s) for this event.</Text>
+            <Button
+              as="a"
+              variant="primary"
+              href={data.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Download archive
+            </Button>
+          </>
         )}
-        <Button
-          as="a"
-          variant="primary"
-          href={`${apiBaseUrl()}/archiving/projects`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Download archive
-        </Button>
       </Box>
     </Box>
   );
