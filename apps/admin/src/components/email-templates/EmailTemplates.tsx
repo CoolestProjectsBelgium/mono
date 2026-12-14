@@ -200,6 +200,9 @@ const EmailTemplates: React.FC = () => {
 
         const editors = await window.tinymce.init({
           target: editorRef.current,
+          // TinyMCE 7 is GPL-2.0-or-later. 'gpl' accepts those terms for this
+          // open-source project and stops the "evaluation mode" console warning.
+          license_key: 'gpl',
           height: 420,
           menubar: false,
           plugins: 'code link lists',
