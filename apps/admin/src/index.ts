@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import { APP_DIR } from './adminjs-env.js';
+import { tinymceDir } from './tinymce-static.js';
+import { TINYMCE_BASE_URL } from './components/email-templates/tinymce-assets.js';
 import path from 'node:path';
 import AdminJSExpress from '@adminjs/express';
 import passwordsFeature from '@adminjs/passwords';
@@ -1039,6 +1041,10 @@ const start = async () => {
     `${admin.options.rootPath}/frontend/assets`,
     express.static(path.join(APP_DIR, 'frontend', 'assets')),
   );
+
+  // The email template editor loads TinyMCE (and its theme, skin, icons and
+  // plugins) from the admin's own pinned copy instead of a CDN.
+  app.use(TINYMCE_BASE_URL, express.static(tinymceDir(), { index: false }));
 
   app.use(admin.options.rootPath, adminRouter);
 

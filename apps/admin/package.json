@@ -37,6 +37,7 @@
     "qrcode": "^1.5.4",
     "recharts": "2.15.4",
     "sequelize-typescript": "^2.1.6",
+    "tinymce": "7.9.3",
     "tough-cookie": "^6.0.2"
   },
   "devDependencies": {
