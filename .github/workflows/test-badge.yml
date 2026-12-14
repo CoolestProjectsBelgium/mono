@@ -1,0 +1,67 @@
+name: Test badge
+
+# Publishes the unit-test count from a green CI run on main to the `badges`
+# branch, where the README's shields.io badge reads it. Kept apart from
+# ci.yml so CI itself (and the deploy workflows that call it) stays read-only.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: test-badge
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Download test count
+        uses: actions/download-artifact@v8
+        with:
+          name: test-counts
+          path: artifact
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the badge file
+        run: |
+          node -e '
+            const b = JSON.parse(require("fs").readFileSync("artifact/tests.json", "utf8"));
+            const ok = b.schemaVersion === 1 && typeof b.label === "string"
+              && typeof b.message === "string" && typeof b.color === "string";
+            if (!ok) { console.error("Unexpected badge file"); process.exit(1); }
+            console.log(b.message);
+          '
+
+      - name: Commit to the badges branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git init -q badges && cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          if git fetch -q --depth=1 origin badges; then
+            git checkout -q -b badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+          fi
+          cp ../artifact/tests.json tests.json
+          git add tests.json
+          if git diff --cached --quiet; then
+            echo "Badge unchanged"
+            exit 0
+          fi
+          git commit -q -m "Update unit-test badge for ${SHA}"
+          git push -q origin badges

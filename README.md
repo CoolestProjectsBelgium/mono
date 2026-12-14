@@ -1,6 +1,7 @@
 # Coolest Projects monorepo
 
 [![Audit](https://github.com/CoolestProjectsBelgium/mono/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/CoolestProjectsBelgium/mono/actions/workflows/audit.yml)
+[![Unit tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCoolestProjectsBelgium%2Fmono%2Fbadges%2Ftests.json)](https://github.com/CoolestProjectsBelgium/mono/actions/workflows/ci.yml?query=branch%3Amain)
 
 Monorepo for the reworked Coolest Projects applications and shared packages.
 
