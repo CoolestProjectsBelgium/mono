@@ -163,12 +163,19 @@
     "linkExpired": "Le lien de connexion a expiré ou est invalide.",
     "linkAlreadyUsed": "Ton compte est déjà créé. Connecte-toi ci-dessous."
   },
+  "adminMode": {
+    "banner": "Vous êtes connecté·e en tant qu'administrateur ({email}). Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation.",
+    "bannerNoEmail": "Vous êtes connecté·e en tant qu'administrateur. Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation."
+  },
   "registrationSuccess": {
     "title": "Vérifie ton e-mail",
     "body": "Nous avons envoyé un lien de confirmation à {email}. Clique sur le lien dans cet e-mail pour continuer.",
     "spamHint": "Vérifie aussi ton dossier spam si tu ne vois pas l'e-mail.",
     "loginCta": "Connexion",
-    "homeCta": "Retour à la page d'accueil"
+    "homeCta": "Retour à la page d'accueil",
+    "adminTitle": "Inscription activée",
+    "adminBody": "Le compte de {email} est actif. Le participant reçoit un e-mail de bienvenue avec un lien de connexion.",
+    "anotherCta": "Inscrire un autre participant"
   },
   "noProject": { "message": "Tu n'as pas encore de projet." },
   "project": {

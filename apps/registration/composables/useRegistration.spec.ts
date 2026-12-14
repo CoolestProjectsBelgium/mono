@@ -28,7 +28,7 @@ describe('useRegistration', () => {
     mockFetch.mockResolvedValue({})
     const { submitRegistration } = await callComposable(() => useRegistration())
     const ok = await submitRegistration(form)
-    expect(ok).toEqual({ ok: true })
+    expect(ok).toEqual({ ok: true, activated: false })
     expect(notifyMock).not.toHaveBeenCalled()
     expect(mockFetch).toHaveBeenCalledWith('/registration', expect.objectContaining({
       method: 'POST',
@@ -37,6 +37,12 @@ describe('useRegistration', () => {
         project: expect.objectContaining({ own_project: expect.any(Object) }),
       }),
     }))
+  })
+
+  it('reports a registration the API activated at once (staff session)', async () => {
+    mockFetch.mockResolvedValue({ id: 12, email: 'test@example.com' })
+    const { submitRegistration } = await callComposable(() => useRegistration())
+    expect(await submitRegistration(form)).toEqual({ ok: true, activated: true })
   })
 
   it('GET /questions', async () => {

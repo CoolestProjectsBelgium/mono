@@ -8,7 +8,12 @@ describe('registration-success', () => {
 
   it('set and consume returns email', () => {
     setRegistrationSuccess('test@example.com')
-    expect(consumeRegistrationSuccess()).toEqual({ email: 'test@example.com' })
+    expect(consumeRegistrationSuccess()).toEqual({ email: 'test@example.com', activated: false })
+  })
+
+  it('remembers a registration activated by staff', () => {
+    setRegistrationSuccess('test@example.com', true)
+    expect(consumeRegistrationSuccess()).toEqual({ email: 'test@example.com', activated: true })
   })
 
   it('second consume returns null', () => {

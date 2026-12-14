@@ -163,12 +163,19 @@
     "linkExpired": "De loginlink is verlopen of ongeldig.",
     "linkAlreadyUsed": "Je account is al aangemaakt. Log hieronder in."
   },
+  "adminMode": {
+    "banner": "Je bent ingelogd als beheerder ({email}). Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail.",
+    "bannerNoEmail": "Je bent ingelogd als beheerder. Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail."
+  },
   "registrationSuccess": {
     "title": "Check je e-mail",
     "body": "We hebben een bevestigingslink gestuurd naar {email}. Klik op de link in die e-mail om verder te gaan.",
     "spamHint": "Kijk ook in je spamfolder als je de e-mail niet meteen ziet.",
     "loginCta": "Inloggen",
-    "homeCta": "Terug naar de startpagina"
+    "homeCta": "Terug naar de startpagina",
+    "adminTitle": "Inschrijving geactiveerd",
+    "adminBody": "Het account van {email} is actief. De deelnemer krijgt een welkomstmail met een inloglink.",
+    "anotherCta": "Nog een deelnemer inschrijven"
   },
   "noProject": {
     "message": "Je hebt nog geen project. Start er een of sluit je aan bij een bestaand project."

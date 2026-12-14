@@ -4,7 +4,8 @@ import { getApiErrorMessage } from '~/utils/api-response'
 import { mapApiMessageToFieldErrors } from '~/utils/validation/map-api-errors'
 
 export type SubmitRegistrationResult =
-  | { ok: true }
+  /** `activated`: the API activated it at once (a staff session was present). */
+  | { ok: true, activated: boolean }
   | { ok: false, error?: string, fieldErrors?: Record<string, string> }
 
 export function useRegistration() {
@@ -37,11 +38,13 @@ export function useRegistration() {
   async function submitRegistration(form: RegistrationFormState): Promise<SubmitRegistrationResult> {
     const payload = buildRegistrationPayload(form)
     try {
-      await apiFetch('/registration', {
+      const created = await apiFetch<{ id?: unknown } | null>('/registration', {
         method: 'POST',
         body: payload,
       })
-      return { ok: true }
+      // Anonymous registrations get no body (a confirmation mail follows);
+      // with a staff session the API returns the activated user.
+      return { ok: true, activated: typeof created?.id === 'number' }
     }
     catch (error) {
       const apiMessage = getApiErrorMessage(error)
