@@ -55,6 +55,10 @@ const VENDOR_FILES = [
     name: 'purify.min.js',
     url: 'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js',
   },
+  {
+    name: 'bootstrap-4.4.1.min.css',
+    url: 'https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css',
+  },
 ];
 
 /**

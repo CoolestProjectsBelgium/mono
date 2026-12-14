@@ -9,6 +9,7 @@ Nuxt 4 SPA for participant registration, magic-link login, project management, p
 - Nuxt 4 (SPA, `ssr: false`), Vue 3, TypeScript, Pinia, Tailwind CSS, `@nuxtjs/i18n`
 - Vitest for unit/component tests
 - `npm run dev` → Nuxt dev server; API at `API_BASE_URL` (default `https://api.coolestprojects.localhost:8443`)
+- Fonts (Inter, League Spartan) are self-hosted from the `@fontsource` packages, imported in `assets/css/main.css` and bundled by Vite, so the app makes no request to Google Fonts
 
 ## Entrypoints
 

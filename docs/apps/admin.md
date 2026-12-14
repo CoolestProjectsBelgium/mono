@@ -12,6 +12,7 @@ AdminJS-based admin panel for Coolest Projects staff. Manages events, registrati
 - `@coolestprojects/database` for models and Sequelize connection
 
 Do not add Nest modules, controllers, guards, or `@adminjs/nestjs`. Do not use Vue, Tailwind, or Nuxt UI here. `database.ts` reads `DB_*` from `process.env` after `dotenv/config` — dest `npm install --omit=dev` only installs this app's `package.json` dependencies, so a Nest leftover would crash boot (`Cannot find package '@nestjs/config'`).
+- Roboto (AdminJS's font) is served by the admin from `@fontsource/roboto` at `/admin/frontend/fonts/roboto/`. AdminJS 7 hard-codes a Google Fonts `<link>` in its page and login templates; `src/local-fonts.ts` swaps it for the local stylesheets in every HTML response under `/admin`, and `local-fonts.spec.ts` fails if an AdminJS upgrade changes that tag
 
 ## Entrypoints
 

@@ -271,6 +271,11 @@ export function rewriteVendorUrls(html) {
       /https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/dompurify\/3\.0\.6\/purify\.min\.js/g,
       './vendor/purify.min.js',
     )
+    // The 2021 and 2022 pages still use Bootstrap 4.
+    .replace(
+      /https:\/\/stackpath\.bootstrapcdn\.com\/bootstrap\/4\.4\.1\/css\/bootstrap\.min\.css/g,
+      './vendor/bootstrap-4.4.1.min.css',
+    )
     .replace(/\s*<link rel="stylesheet" href="https:\/\/use\.typekit\.net\/[^"]+">\s*/g, '\n');
 }
 
