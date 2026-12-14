@@ -163,7 +163,7 @@
     "linkExpired": "Le lien de connexion a expiré ou est invalide.",
     "linkAlreadyUsed": "Ton compte est déjà créé. Connecte-toi ci-dessous."
   },
-"adminMode": {
+  "adminMode": {
     "banner": "Vous êtes connecté·e en tant qu'administrateur ({email}). Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation.",
     "bannerNoEmail": "Vous êtes connecté·e en tant qu'administrateur. Les inscriptions faites ici sont activées immédiatement, sans e-mail de confirmation."
   },

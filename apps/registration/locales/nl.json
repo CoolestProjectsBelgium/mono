@@ -163,7 +163,7 @@
     "linkExpired": "De loginlink is verlopen of ongeldig.",
     "linkAlreadyUsed": "Je account is al aangemaakt. Log hieronder in."
   },
-"adminMode": {
+  "adminMode": {
     "banner": "Je bent ingelogd als beheerder ({email}). Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail.",
     "bannerNoEmail": "Je bent ingelogd als beheerder. Inschrijvingen die je hier doet, worden meteen geactiveerd, zonder bevestigingsmail."
   },

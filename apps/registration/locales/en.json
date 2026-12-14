@@ -163,7 +163,7 @@
     "linkExpired": "The login link has expired or is invalid.",
     "linkAlreadyUsed": "Your account is already set up. Please sign in below."
   },
-"adminMode": {
+  "adminMode": {
     "banner": "You are logged in as an administrator ({email}). Registrations you submit here are activated at once, without a confirmation email.",
     "bannerNoEmail": "You are logged in as an administrator. Registrations you submit here are activated at once, without a confirmation email."
   },
