@@ -95,6 +95,9 @@ import configuration from './config/configuration.js';
           username: configService.get('database.user'),
           password: configService.get('database.password'),
           database: configService.get('database.name'),
+          ...(configService.get('database.allowPublicKeyRetrieval')
+            ? { dialectOptions: { allowPublicKeyRetrieval: true } }
+            : {}),
           synchronize: configService.get('database.synchronize'),
           sync: configService.get('database.sync'),
           logging: configService.get('database.logging') ? console.log : false,

@@ -60,7 +60,7 @@ Optional emulated Raspberry Pi display (compose profile `pi`, started from the h
 
 ## Environment
 
-DB and app secrets are set in `docker-compose.yml` on the `workspace` service (`DB_*`, `JWT_KEY`, `ADMINJS_*`, `VOTING_KEY`, `FILE_*`, etc.). Do not commit production secrets; treat compose values as local-dev only.
+DB and app secrets are set in `docker-compose.yml` on the `workspace` service (`DB_*`, `JWT_KEY`, `ADMINJS_*`, `VOTING_KEY`, `FILE_*`, etc.). The local `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` setting lets MySQL's `caching_sha2_password` authentication retrieve its RSA key on the private Dev Container network. Do not enable this on untrusted networks; production database connections should use TLS or a trusted `serverPublicKey`. Do not commit production secrets; treat compose values as local-dev only.
 
 Mail: the Dev Container sets `SMTP_HOST=mailhog`, `SMTP_PORT=1025`, and `SMTP_FROM`. Captured mail appears in MailHog at http://localhost:18025 (SMTP on host port `11025`). If `SMTP_HOST` is unset, the API logs the message (including activation URL) and skips sending so registration still succeeds. Bounce mail detection (`CRON_JOB_BOUNCE`, see [docs/apps/api.md](apps/api.md#bounce-mail-detection)) can't be exercised locally: MailHog has no IMAP server. `IMAP_HOST`/`IMAP_USER`/`IMAP_PASSWORD`/`IMAP_PORT` are commented out in `docker-compose.yml`; uncomment and point them at a real mailbox to test it.
 

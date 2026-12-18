@@ -18,6 +18,9 @@ services:
       DB_NAME: coolestproject
       DB_USER: coolestproject
       DB_PASSWORD: Se84KCCCJlnfkdfv
+      # MySQL's caching_sha2_password needs its RSA key on this private dev network.
+      # Keep retrieval opt-in here; production should use TLS or a trusted server key.
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       DB_SYNC_ALTER: "true"
 
       # AdminJS configuration

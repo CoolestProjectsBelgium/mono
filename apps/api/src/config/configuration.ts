@@ -9,6 +9,7 @@ export default () => ({
     name: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
+    allowPublicKeyRetrieval: envFlag(process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL),
     ...buildSequelizeSyncOptions(),
     // SQL statement logging is opt-in (DB_LOGGING=true): the schema sync alone
     // prints hundreds of statements per boot and buries real warnings.

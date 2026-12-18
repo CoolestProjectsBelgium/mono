@@ -59,6 +59,9 @@ import configuration from '../config/configuration.js';
           username: configService.get('database.user') || 'coolestproject',
           password: configService.get('database.password') || 'coolestproject',
           database: configService.get('database.name') || 'coolestproject',
+          ...(configService.get('database.allowPublicKeyRetrieval')
+            ? { dialectOptions: { allowPublicKeyRetrieval: true } }
+            : {}),
           autoLoadModels: true,
           synchronize: configService.get('database.synchronize'),
           sync: configService.get('database.sync'),
