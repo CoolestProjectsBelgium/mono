@@ -108,7 +108,9 @@ services:
       MYSQL_PASSWORD: Se84KCCCJlnfkdfv
     volumes:
       - db-data:/var/lib/mysql
-
+    ports:
+      - "3306:3306" 
+  
   mailhog:
     image: mailhog/mailhog
     container_name: ${PROJECT_NAME:-coolestproject-dev}-mailhog
