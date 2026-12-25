@@ -16,10 +16,10 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/league-spartan": "^5.3.1",
-    "@pinia/nuxt": "^1.0.3",
+    "@pinia/nuxt": "^1.0.4",
     "leaflet": "^1.9.4",
     "pinia": "^4.1.0",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@nuxt/test-utils": "^4.5.0",
@@ -28,8 +28,8 @@
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
     "nuxt": "^4.7.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2",
     "vitest-environment-nuxt": "^2.0.0"
   }
