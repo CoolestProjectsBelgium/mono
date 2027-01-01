@@ -40,17 +40,17 @@
     "esbuild@0.25.12": true
   },
   "dependencies": {
-    "@nestjs/cli": "^12.0.15"
+    "@nestjs/cli": "^12.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.6",
-    "globals": "^17.15.0",
-    "markdown-it": "^15.0.3",
+    "globals": "^17.15.1",
+    "markdown-it": "^15.2.2",
     "prettier": "^3.10.2",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.79.0"
   },
   "overrides": {
     "@nestjs/common": "^12.6.3",
